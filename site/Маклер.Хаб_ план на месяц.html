@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Маклер.Хаб: план на месяц</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#f4f8fa;--surface:#fff;--ink:#14263a;--muted:#52667a;--lake:#1b6a88;--line:#d3e1e8;--tint:#e3eff4;--amber:#b87a00;--ok:#1d7a4d;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1b27;--surface:#172636;--ink:#e6eef4;--muted:#9bb0c1;--lake:#5db8d6;--line:#26394b;--tint:#1c3144;--amber:#e8b64a;--ok:#5fcf9a}}
+:root[data-theme="dark"]{--bg:#0f1b27;--surface:#172636;--ink:#e6eef4;--muted:#9bb0c1;--lake:#5db8d6;--line:#26394b;--tint:#1c3144;--amber:#e8b64a;--ok:#5fcf9a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,"Segoe UI",system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:clamp(26px,6vw,40px);line-height:1.1;margin:0 0 8px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:21px;margin:0 0 12px;font-weight:800}
+h3{font-size:16px;margin:0 0 4px}
+p{margin:0 0 10px}
+.lead{color:var(--muted)}
+.goals{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.goal{background:var(--tint);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
+.prog{margin:14px 0 18px}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .25s}
+.prog small{color:var(--muted)}
+nav{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px}
+button,.btn{font:inherit;cursor:pointer}
+nav button{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:10px 16px;border-radius:8px;font-weight:600}
+nav button[aria-selected="true"]{background:var(--lake);color:var(--bg);border-color:var(--lake)}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+section[hidden]{display:none}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.today{border-left:4px solid var(--amber)}
+.tag{color:var(--amber);font-weight:600;font-size:14px}
+.when{color:var(--lake);font-weight:800;font-size:14px}
+.row{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row input{width:22px;height:22px;margin-top:3px;flex:0 0 auto;accent-color:var(--lake)}
+.row label{flex:1;cursor:pointer}
+.row small{display:block;color:var(--muted)}
+.row.done label{text-decoration:line-through;opacity:.6}
+.act{background:var(--lake);color:var(--bg);border:0;padding:10px 16px;border-radius:8px;font-weight:600;margin:6px 8px 0 0}
+.act.alt{background:var(--tint);color:var(--ink)}
+.cnt{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.cnt:last-child{border-bottom:0}
+.cnt b{font-size:22px;min-width:64px;text-align:center}
+.cnt button{width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--tint);color:var(--ink);font-size:20px;font-weight:800}
+.cnt .ok{color:var(--ok)}
+.note{background:var(--tint);border-radius:10px;padding:12px 14px;font-size:14px;margin-top:10px}
+.stats{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 12px}.stat{flex:1 1 130px;border-left:4px solid var(--lake);padding:2px 12px}.stat b{display:block;font-size:28px;font-weight:800;line-height:1.1}.stat span{color:var(--muted);font-size:13px}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s}.steps li{counter-increment:s;position:relative;padding:6px 0 6px 38px;border-bottom:1px solid var(--line)}.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:26px;height:26px;border-radius:50%;background:var(--lake);color:var(--bg);font-weight:800;text-align:center;line-height:26px;font-size:13px}.steps small{display:block;color:var(--muted)}
+.btn{display:inline-block;background:var(--lake);color:var(--bg);font-weight:600;padding:10px 18px;border-radius:8px;text-decoration:none;margin-bottom:12px}
+#rep input,#rep select,#rep textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+#rep textarea{min-height:64px;resize:vertical}
+.fld{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}.fld label{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:3px}
+.kv{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--muted)}.kv b{color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+<h1>Маклер.Хаб: план на месяц</h1>
+<p class="lead">Что делаем, когда и кто. Отмечайте задачи галочками, прогресс сохраняется на этом устройстве.</p>
+<div class="goals">
+<span class="goal">Первая сделка через платформу</span>
+<span class="goal">20–40 новых верифицированных агентов</span>
+<span class="goal">Договор с застройщиком на пилот</span>
+<span class="goal">Иркутск: встречи и контакты</span>
+</div>
+<div class="prog"><div class="bar"><i id="pbar"></i></div><small id="ptxt">Выполнено 0 из 0 задач</small></div>
+
+<nav role="tablist" id="tabs">
+<button role="tab" data-t="day" aria-selected="true">Сегодня</button>
+<button role="tab" data-t="rep" aria-selected="false">Отчёты</button>
+<button role="tab" data-t="week" aria-selected="false">Неделя</button>
+<button role="tab" data-t="team" aria-selected="false">Команда</button>
+<button role="tab" data-t="month" aria-selected="false">Месяц</button>
+<button role="tab" data-t="irk" aria-selected="false">Иркутск</button>
+<button role="tab" data-t="dev" aria-selected="false">Застройщики</button>
+<button role="tab" data-t="struct" aria-selected="false">Структура работы</button>
+</nav>
+
+<section id="day">
+<div class="card today"><span class="tag">Рубрика контента на сегодня</span><h3 id="rub"></h3><p class="lead" id="rubsub"></p></div>
+<div class="card">
+<h2>Расписание дня</h2>
+<div id="dayList"></div>
+<button class="act" data-t="rep">Заполнить отчёт здесь</button>
+<button class="act alt" id="copyRep">Скопировать шаблон вечернего отчёта</button>
+<button class="act alt" data-reset="day">Сбросить день</button>
+<p class="note">Время указано как предложение, подстройте под себя. Задачи на день: не больше трёх главных, остальное в общий список.</p>
+</div>
+</section>
+
+<section id="week" hidden>
+<div class="card">
+<h2>Цели недели</h2>
+<p class="lead">Кнопки + и − считают результат. Цифры стартовые, после первой недели уточним.</p>
+<div id="cnts"></div>
+<button class="act alt" data-reset="cnt">Новая неделя: обнулить</button>
+</div>
+<div class="grid">
+<div class="card"><span class="when">Понедельник</span><h3>План недели</h3><p class="lead">Цифры по каждому сотруднику, утверждает Арюна.</p></div>
+<div class="card"><span class="when">Пятница</span><h3>Итоги недели</h3><p class="lead">Что получилось, что мешало. Итоги идут постом в каналы.</p></div>
+</div>
+<div class="card"><h2>Кто за что отвечает</h2>
+<div id="roles"></div>
+<p class="note">Подробные задачи каждого на вкладке «Команда».</p></div>
+</section>
+
+<section id="month" hidden>
+<div id="weeks"></div>
+<p class="note">Последняя неделя: учесть новогодние каникулы у застройщиков и агентств.</p>
+</section>
+
+<section id="irk" hidden>
+<div id="irkList"></div>
+<button class="act alt" data-reset="irk">Сбросить список</button>
+</section>
+
+<section id="dev" hidden>
+<div class="card"><h2>Три довода для застройщика</h2>
+<div class="grid">
+<div class="card"><span class="when">1. Цифры</span><p class="lead">Сколько риелторов на платформе, 261 риелтор в канале Макс, какие ЖК уже загружены. Всё на одном листе.</p></div>
+<div class="card"><span class="when">2. Пилот</span><p class="lead">Один ЖК, первая сделка. Комиссия только после состоявшейся сделки, риска нет.</p></div>
+<div class="card"><span class="when">3. Бонус</span><p class="lead">Реклама их жилых комплексов в наших каналах. Мы приводим дополнительных покупателей.</p></div>
+</div></div>
+<div class="card"><h2>Шаги к договору</h2><div id="devList"></div>
+<button class="act alt" data-reset="dev">Сбросить список</button></div>
+<div class="card"><h3>Возражения и ответы</h3>
+<div class="row"><div><b>«У нас свой отдел продаж»</b><small>Мы не заменяем его, а приводим дополнительных покупателей через риелторов.</small></div></div>
+<div class="row"><div><b>«Нет результата»</b><small>Поэтому предлагаем пилот: оплата только за состоявшуюся сделку.</small></div></div>
+<div class="row"><div><b>«Не видим выгоды»</b><small>Выгода: новые покупатели и реклама ЖК в каналах без затрат.</small></div></div>
+</div>
+</section>
+<section id="rep" hidden>
+<div class="card">
+<h2>Вечерний отчёт</h2>
+<p class="lead">Заполняйте в конце дня. Отчёт попадает в журнал ниже, его видит вся команда. Повторная отправка за тот же день обновляет отчёт.</p>
+<div class="fld"><div><label for="rEmp">Сотрудник</label><select id="rEmp"></select></div><div><label for="rDate">Дата</label><input type="date" id="rDate"></div></div>
+<div class="fld" id="rNums"></div>
+<div class="fld" style="grid-template-columns:1fr">
+<div><label for="rDone">Что сделано главного</label><textarea id="rDone"></textarea></div>
+<div><label for="rBlock">Что мешает завтра</label><textarea id="rBlock"></textarea></div>
+<div><label for="rPlan">План на завтра, до 3 задач</label><textarea id="rPlan"></textarea></div>
+</div>
+<button class="act" id="rSend">Отправить отчёт</button>
+<button class="act alt" id="rCopy">Скопировать для чата</button>
+<p class="note" id="rMsg" hidden></p>
+</div>
+<div class="card"><h2>Кто прислал сегодня</h2><div id="rToday"></div></div>
+<div class="card"><h2>Итоги за 7 дней</h2><div id="rWeek"></div></div>
+<div class="card"><h2>Журнал отчётов</h2><div id="rLog"></div></div>
+</section>
+
+<section id="team" hidden>
+<p class="lead">Задачи каждого. Нагрузка у всех высокая, поэтому в первую неделю каждый записывает свои задачи и время.</p>
+<div id="teamList"></div>
+<button class="act alt" data-reset="team">Сбросить список</button>
+</section>
+
+<section id="struct" hidden>
+<p class="lead">Официальный дистрибьютор платформы Red Cat. Мы загружаем застройщиков и их ЖК, продают риелторы, мы сопровождаем заявки и сделки.</p>
+<div class="stats">
+<div class="stat"><b>261</b><span>риелтор в канале Макс</span></div>
+<div class="stat"><b>161</b><span>риелтор зарегистрирован</span></div>
+<div class="stat"><b>15</b><span>частников и агентств с офертой</span></div>
+<div class="stat"><b>44</b><span>сотрудника верифицированы</span></div>
+<div class="stat"><b>3</b><span>ЖК: Республика, ПИК Улан-Хото, Удачный</span></div>
+</div>
+<p class="note">Цифры 161, 15 и 44 нужно подтвердить.</p>
+<h2 style="margin-top:22px">Кто за что платит</h2>
+<div class="grid">
+<div class="card"><h3>Агенты и агентства</h3><p class="lead">Вход бесплатный. Нужны регистрация, верификация и договор оферты.</p></div>
+<div class="card"><h3>Застройщики</h3><p class="lead">Платформа бесплатна. Комиссия только после состоявшейся сделки. С каждым договор и регламент работы.</p></div>
+<div class="card"><h3>Направление «Бонус»</h3><p class="lead">Выдаём клиенту первоначальный взнос, чтобы банк одобрил ипотеку. За это получаем комиссию.</p></div>
+</div>
+<div class="grid" style="margin-top:12px">
+<div class="card"><h2>Путь риелтора</h2><ol class="steps">
+<li>Приглашаем на регистрацию<small>Частный риелтор или агентство</small></li>
+<li>Агент регистрируется на платформе</li>
+<li>Отправляем видео и ссылку на верификацию</li>
+<li>Агент проходит верификацию, мы подтверждаем</li>
+<li>Отправляем оферту<small>Скан или лично в офисе</small></li>
+</ol></div>
+<div class="card"><h2>Путь сделки</h2><ol class="steps">
+<li>Риелтор присылает заявку на клиента или бронь</li>
+<li>Мы фиксируем клиента или бронируем квартиру у застройщика</li>
+<li>Заявка на показ: согласуем дату с застройщиком</li>
+<li>Данные для сделки, проходит ДДУ</li>
+<li>Риелтор загружает ДДУ, сделка состоялась</li>
+<li>Деньги поступают на эскроу-счёт застройщика</li>
+<li>Выплачиваем комиссию риелтору в течение 72 часов</li>
+</ol></div>
+</div>
+<div class="card" style="margin-top:12px"><h2>Контент-план: Макс и Instagram</h2>
+<div class="row"><div><span class="when">Пн</span> Новые квартиры и ЖК: что появилось, что подешевело</div></div>
+<div class="row"><div><span class="when">Вт</span> Как пройти верификацию: короткое видео</div></div>
+<div class="row"><div><span class="when">Ср</span> Разбор сделки: от заявки до комиссии</div></div>
+<div class="row"><div><span class="when">Чт</span> Программа «Бонус»: частые вопросы</div></div>
+<div class="row"><div><span class="when">Пт</span> Итоги недели: новые агенты, сделки, комиссии</div></div>
+<p class="note">Основная площадка для риелторов: Макс (261 риелтор). В Instagram те же рубрики другими форматами. Каждый пост заканчивается одним действием, ссылка на регистрацию в закрепе.</p></div>
+<div class="grid" style="margin-top:12px">
+<div class="card"><h2>Видеозвонки с агентствами</h2><p class="lead">30 минут, группа одного агентства, раз в неделю или по записи. Темы: регистрация и верификация, заявка на бронь и показ, загрузка ДДУ, выплата комиссии. После звонка участникам уходят запись и памятка.</p></div>
+<div class="card"><h2>Учёт работы команды</h2><p class="lead">Планёрка 15 минут утром, вечерний отчёт каждого в чат, план недели с цифрами по понедельникам, в первую неделю запись времени по категориям. Подробнее на вкладке «Сегодня».</p></div>
+</div>
+<h2 style="margin-top:22px">Масштабирование</h2>
+<div class="grid">
+<div class="card"><span class="when">Улан-Удэ, сейчас</span><h3>Нарастить базу</h3><p class="lead">Довести верификацию до большинства рынка, подключить новые ЖК и застройщиков.</p></div>
+<div class="card"><span class="when">Иркутск, 7 числа</span><h3>Встречи и партнёры</h3><p class="lead">Поездка по агентствам и застройщикам: договоры, регистрация и верификация агентов.</p></div>
+<div class="card"><span class="when">Владивосток, позже</span><h3>После Иркутска</h3><p class="lead">Когда в Иркутске заработает типовой процесс и станет понятно, сколько людей нужно.</p></div>
+</div>
+<div class="card" style="margin-top:12px"><h3>Типовой план запуска региона</h3><ol class="steps">
+<li>Договор с застройщиком и регламент</li>
+<li>Загрузка ЖК в платформу</li>
+<li>Презентации в агентствах, приглашение на регистрацию</li>
+<li>Верификация и оферты</li>
+<li>Первые заявки, брони и показы</li>
+<li>Первая сделка и выплата комиссии, кейс для контента</li>
+</ol></div>
+<h2 style="margin-top:22px">База знаний</h2>
+<a class="btn" href="https://drive.google.com/drive/folders/12HbJw-DmiEu_l0dG8RNNIH4bro-Ok9gQ?usp=drive_link" target="_blank" rel="noopener">Открыть папку на Google Диске</a>
+<div class="grid">
+<div class="card"><h3>Шаблоны документов</h3><p class="lead">Оферта, образцы документов для агентов и застройщиков.</p></div>
+<div class="card"><h3>Регламенты</h3><p class="lead">Работа с застройщиками, заявки, брони, показы, сроки выплаты комиссии.</p></div>
+<div class="card"><h3>Видеоуроки</h3><p class="lead">Верификация, заявка, загрузка ДДУ и записи видеозвонков.</p></div>
+</div>
+<div class="card" style="margin-top:12px"><h2>Ближайшие шаги</h2><div id="nextList"></div>
+<button class="act alt" data-reset="struct">Сбросить список</button></div>
+</section>
+</main>
+
+<script>
+var S={};
+function ld(){try{S=JSON.parse(localStorage.getItem("mh_plan")||"{}")}catch(e){S={}}}
+function sv(){try{localStorage.setItem("mh_plan",JSON.stringify(S))}catch(e){}}
+ld();
+var DAY=[
+["09:30","Планёрка 15 минут","Вчера, сегодня (до 3 задач), что мешает"],
+["09:45","Звонки риелторам и по заявкам","Звонок по каждой заявке на сделку, затем зарегистрированным без верификации"],
+["12:30","Верификация и оферты","Подтвердить верификации, отправить и собрать оферты"],
+["14:30","Застройщики и агентства","Встречи, звонки, выезды, подготовка материалов"],
+["16:30","Контент по плану дня","Пост или видео по рубрике в Макс и Instagram, ответы на вопросы в каналах"],
+["18:00","Вечерний отчёт в чат","Звонки, верификации и оферты, посты, встречи, что мешает завтра"]];
+var WEEKS=[
+["1 неделя","2–8 декабря",["Запуск ритма: планёрки и вечерние отчёты","Неделя учёта времени по категориям","Подготовка материалов к Иркутску","7 числа: поездка в Иркутск"]],
+["2 неделя","9–15 декабря",["Итоги Иркутска, письма партнёрам","Одностраничник с цифрами для застройщиков","Встречи с застройщиками в Улан-Удэ","Первый видеозвонок с агентством"]],
+["3 неделя","16–22 декабря",["Пилот: выбранный ЖК, реклама в каналах","Первые заявки, брони и показы","Догнать всех без оферты","Оценка нагрузки по итогам учёта"]],
+["4 неделя","23–31 декабря",["Итоги месяца: агенты, заявки, сделки","Сколько людей нужно на Иркутск","План на январь","Учесть новогодние каникулы"]]];
+var IRK=[
+["До поездки (до 6 числа)",["Список агентств и застройщиков, порядок встреч","Презентация платформы и одностраничник с цифрами","Ссылка и QR на регистрацию, памятка по верификации","Образец оферты и видеоурок по верификации"]],
+["В поездке (7 числа)",["Встречи с застройщиками, презентация платформы","Встречи в агентствах, регистрация риелторов","Собрать контакты лидеров агентств","После каждой встречи записать итог и следующий шаг"]],
+["После поездки (1–2 дня)",["Написать всем, с кем встречались: материалы и следующий шаг","Список «горячих» партнёров для видеозвонков или второй поездки","Оценить, сколько людей нужно на Иркутск"]]];
+var DEV=["Выбрать 1–2 застройщиков, с кем ближе всего","Подготовить одностраничник с цифрами","Назначить встречи","Предложить пилот на один ЖК","Подписать договор и регламент","Запустить рекламу ЖК в каналах как бонус","Провести первую сделку и записать кейс"];
+var CNT=[["Новые верифицированные агенты",5,10],["Посты в каналах",5,5],["Встречи с застройщиками",2,3],["Видеозвонок с агентством",1,1]];
+var ROLES=[["Жамьян","Верификация, оферты, звонки по заявкам, техчасть, загрузка ЖК, поддержка агентов, отчёты команды"],["Алтана","Выезды в агентства, консультации риелторов"],["Арюна","Застройщики, стратегия, утверждение плана"],["Менеджер Instagram","Контент по плану, входящие обращения"]];
+var RUB=[["Воскресенье","Выходной","Подготовить контент на неделю"],["Понедельник","Новые квартиры и ЖК","Что появилось, что подешевело. Макс, Instagram Stories"],["Вторник","Как пройти верификацию","Короткое видео. Макс, Reels"],["Среда","Разбор сделки","От заявки до комиссии. Макс, карусель"],["Четверг","Программа «Бонус»","Ответы на частые вопросы. Макс, Instagram"],["Пятница","Итоги недели","Новые агенты, сделки, комиссии. Макс, Stories"],["Суббота","Выходной","Ответы на сообщения в каналах"]];
+
+var TEAM=[["Арюна","Руководитель",["Переговоры с застройщиками: 2–3 встречи или звонка в неделю","Решить условия пилота: какой ЖК, что обещаем, сроки, реклама","Каждый понедельник выбирать 3 главных результата недели, остальное на паузу","Читать вечерние отчёты и снимать «что мешает» к утренней планёрке","После недели учёта решить по нагрузке и людям","Определить цели и состав поездки в Иркутск","Раз в неделю смотреть 4 цифры: верификации, оферты, встречи с застройщиками, заявки"]],
+["Алтана","Агентства и продажи",["Первая неделя: записывать все свои задачи и время","Вести закреплённые агентства до оферты и первой заявки","Частые вопросы по ПВ и Бонусу превращать в посты и видео по четвергам","Ходить на встречи с застройщиками как голос риелторов","Иркутск: список агентств, участие в поездке, контакты лидеров","Новые контакты передавать в вечернем отчёте"]],
+["Жамьян","Верификация, оферты, техчасть",["Блоки дня: утром звонки, днём верификация и оферты, один час на технические вопросы","Один скрипт звонка и готовое сообщение: видеоурок, ссылка, оферта","Ежедневно закрывать «хвост»: зарегистрированные без верификации или оферты, цель 5 в день","Групповой видеозвонок 30 минут с агентством вместо одиночных объяснений","Сначала оформить ЖК под пилот, остальные позже","Повторяющиеся вопросы агентов превращать в видеоурок или памятку","Агентства с выездов передавать Алтане, чтобы она дотянула до оферты","Комплект для Иркутска до 6 числа","Первая неделя: записывать время по категориям"]],
+["Контент","Макс (261 риелтор) и Instagram",["Контент-план по рубрикам: Макс и Instagram, форматы разные, без дублей","Каждый пост заканчивается одним действием: регистрация, менеджер или видеозвонок","Ссылка на регистрацию и верификацию в закрепе Макса","Входящие из Instagram передавать команде в тот же день"]]];
+var NEXT=["Подтвердить цифры: 161, 15, 44","Подготовить комплект для Иркутска к поездке 7 числа","Утвердить контент-план для Макса и Instagram","Назначить дату первого видеозвонка с агентством","Ввести планёрку и вечерние отчёты","Наполнять базу знаний: шаблоны, регламенты, видеоуроки"];
+function row(id,t,sub){
+var c=S[id]?" checked":"";
+return '<div class="row'+(S[id]?" done":"")+'"><input type="checkbox" id="'+id+'"'+c+'><label for="'+id+'">'+(sub!==undefined?'<span class="when"></span>':'')+t+(sub?'<small>'+sub+'</small>':'')+'</label></div>';
+}
+function build(){
+var h="";
+DAY.forEach(function(d,i){h+=row("d"+i,'<span class="when">'+d[0]+'</span> '+d[1],d[2])});
+document.getElementById("dayList").innerHTML=h;
+h="";
+WEEKS.forEach(function(w,i){h+='<div class="card"><span class="when">'+w[1]+'</span><h2>'+w[0]+'</h2>';w[2].forEach(function(t,j){h+=row("m"+i+"_"+j,t)});h+='</div>'});
+document.getElementById("weeks").innerHTML=h+'<button class="act alt" data-reset="month">Сбросить месяц</button>';
+h="";
+IRK.forEach(function(g,i){h+='<div class="card"><h2>'+g[0]+'</h2>';g[1].forEach(function(t,j){h+=row("i"+i+"_"+j,t)});h+='</div>'});
+document.getElementById("irkList").innerHTML=h;
+h="";DEV.forEach(function(t,i){h+=row("v"+i,t)});
+document.getElementById("devList").innerHTML=h;
+h="";ROLES.forEach(function(r){h+='<div class="row"><div><b>'+r[0]+'</b><small>'+r[1]+'</small></div></div>'});
+document.getElementById("roles").innerHTML=h;
+h="";TEAM.forEach(function(p,i){h+='<div class="card"><span class="when">'+p[1]+'</span><h2>'+p[0]+'</h2>';p[2].forEach(function(t,j){h+=row("t"+i+"_"+j,t)});h+='</div>'});
+document.getElementById("teamList").innerHTML=h;
+h="";NEXT.forEach(function(t,i){h+=row("s"+i,t)});
+document.getElementById("nextList").innerHTML=h;
+cnts();
+var r=RUB[new Date().getDay()];
+document.getElementById("rub").textContent=r[0]+": "+r[1];
+document.getElementById("rubsub").textContent=r[2];
+prog();
+}
+function cnts(){
+var h="";
+CNT.forEach(function(c,i){var v=S["c"+i]||0;
+h+='<div class="cnt"><div><b style="text-align:left">'+c[0]+'</b><small style="display:block;color:var(--muted)">цель: '+c[1]+(c[2]>c[1]?"–"+c[2]:"")+'</small></div><div style="display:flex;align-items:center;gap:8px"><button data-c="'+i+'" data-d="-1" aria-label="Минус">−</button><b class="'+(v>=c[1]?"ok":"")+'">'+v+'</b><button data-c="'+i+'" data-d="1" aria-label="Плюс">+</button></div></div>'});
+document.getElementById("cnts").innerHTML=h;
+}
+function prog(){
+var all=document.querySelectorAll('input[type=checkbox]'),n=0;
+all.forEach(function(x){if(x.checked)n++});
+document.getElementById("pbar").style.width=(all.length?Math.round(n/all.length*100):0)+"%";
+document.getElementById("ptxt").textContent="Выполнено "+n+" из "+all.length+" задач";
+}
+document.addEventListener("change",function(e){
+if(e.target.type==="checkbox"){S[e.target.id]=e.target.checked;e.target.closest(".row").classList.toggle("done",e.target.checked);sv();prog()}
+});
+document.addEventListener("click",function(e){
+var b=e.target.closest("button");if(!b)return;
+if(b.dataset.t){
+document.querySelectorAll("#tabs button").forEach(function(x){x.setAttribute("aria-selected",x.dataset.t===b.dataset.t)});
+["day","rep","week","team","month","irk","dev","struct"].forEach(function(id){document.getElementById(id).hidden=(id!==b.dataset.t)});
+}
+if(b.dataset.c!==undefined){var k="c"+b.dataset.c;S[k]=Math.max(0,(S[k]||0)+Number(b.dataset.d));sv();cnts()}
+if(b.dataset.reset){
+var p={day:"d",cnt:"c",irk:"i",dev:"v",month:"m",team:"t",struct:"s"}[b.dataset.reset];
+Object.keys(S).forEach(function(k){if(k.charAt(0)===p)delete S[k]});sv();build();
+}
+if(b.id==="copyRep"){
+var t="Вечерний отчёт\nЗвонков: \nВерификаций и оферт: \nПостов и контента: \nВстреч и договорённостей: \nЧто мешает завтра: ";
+var done=function(){b.textContent="Скопировано";setTimeout(function(){b.textContent="Скопировать шаблон вечернего отчёта"},1800)};
+try{navigator.clipboard.writeText(t).then(done,fb)}catch(x){fb()}
+function fb(){var a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy")}catch(x){}a.remove();done()}
+}
+});
+var EMP=[["zhamyan","Жамьян"],["altana","Алтана"],["aryuna","Арюна"],["insta","Менеджер Instagram"]];
+var NUMS=[["calls","Звонков"],["verif","Верификаций"],["offers","Оферт подписано"],["posts","Постов и видео"],["meets","Встреч"],["h_call","Часов: звонки и верификация"],["h_cont","Часов: контент"],["h_dev","Часов: застройщики"],["h_oth","Часов: прочее"]];
+var REP=[],RDB=null;
+function el(i){return document.getElementById(i)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return"&#"+c.charCodeAt(0)+";"})}
+function iso(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(x<10?"0":"")+x}
+function note(t){var n=el("rMsg");n.textContent=t;n.hidden=false}
+function getRep(){var e=el("rEmp"),o={emp:e.value,name:e.options[e.selectedIndex].text,date:el("rDate").value||iso(new Date())};
+NUMS.forEach(function(n){var v=parseFloat(el("r_"+n[0]).value);o[n[0]]=isNaN(v)?0:v});
+o.done=el("rDone").value.trim().slice(0,1000);o.block=el("rBlock").value.trim().slice(0,1000);o.plan=el("rPlan").value.trim().slice(0,1000);o.ts=Date.now();return o}
+function repText(o){return "Вечерний отчёт: "+o.name+", "+o.date+"\nЗвонков: "+o.calls+"\nВерификаций: "+o.verif+"\nОферт подписано: "+o.offers+"\nПостов и видео: "+o.posts+"\nВстреч: "+o.meets+"\nЧасов: звонки и верификация "+o.h_call+", контент "+o.h_cont+", застройщики "+o.h_dev+", прочее "+o.h_oth+"\nСделано: "+o.done+"\nМешает завтра: "+o.block+"\nПлан на завтра: "+o.plan}
+function kv(o){return '<div class="kv"><span>Звонков <b>'+esc(o.calls)+'</b></span><span>Верификаций <b>'+esc(o.verif)+'</b></span><span>Оферт <b>'+esc(o.offers)+'</b></span><span>Постов <b>'+esc(o.posts)+'</b></span><span>Встреч <b>'+esc(o.meets)+'</b></span></div>'}
+function hrs(o){return (+o.h_call||0)+(+o.h_cont||0)+(+o.h_dev||0)+(+o.h_oth||0)}
+function renderRep(){
+var today=iso(new Date()),wk=new Date();wk.setDate(wk.getDate()-6);var w0=iso(wk),h="";
+EMP.forEach(function(p){var r=REP.filter(function(x){return x.emp===p[0]&&x.date===today})[0];
+h+='<div class="row"><div><b>'+(r?"✓ ":"○ ")+esc(p[1])+'</b>'+(r?kv(r):'<small>отчёта пока нет</small>')+'</div></div>'});
+el("rToday").innerHTML=h;h="";
+EMP.forEach(function(p){var rs=REP.filter(function(x){return x.emp===p[0]&&x.date>=w0}),t={calls:0,verif:0,offers:0,posts:0,meets:0,h:0};
+rs.forEach(function(x){["calls","verif","offers","posts","meets"].forEach(function(k){t[k]+=+x[k]||0});t.h+=hrs(x)});
+h+='<div class="row"><div><b>'+esc(p[1])+'</b>'+kv(t)+'<small>Отчётов: '+rs.length+', часов: '+t.h+'</small></div></div>'});
+el("rWeek").innerHTML=h;
+h=REP.slice(0,30).map(function(r){return '<div class="row"><div><span class="when">'+esc(r.date)+'</span> <b>'+esc(r.name)+'</b>'+kv(r)+'<small>Часов: '+hrs(r)+'</small>'+(r.done?'<small>Сделано: '+esc(r.done)+'</small>':'')+(r.block?'<small>Мешает: '+esc(r.block)+'</small>':'')+(r.plan?'<small>План: '+esc(r.plan)+'</small>':'')+'</div></div>'}).join("")||'<p class="lead">Отчётов пока нет.</p>';
+el("rLog").innerHTML=h}
+function copyTxt(t,b,lab){var d=function(){b.textContent="Скопировано";setTimeout(function(){b.textContent=lab},1800)};
+function fb(){var a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy")}catch(x){}a.remove();d()}
+try{navigator.clipboard.writeText(t).then(d,fb)}catch(x){fb()}}
+function initRep(){
+var e=el("rEmp");e.innerHTML=EMP.map(function(p){return '<option value="'+p[0]+'">'+p[1]+'</option>'}).join("");
+try{var s=localStorage.getItem("mh_emp");if(s)e.value=s}catch(x){}
+e.onchange=function(){try{localStorage.setItem("mh_emp",e.value)}catch(x){}};
+el("rDate").value=iso(new Date());
+el("rNums").innerHTML=NUMS.map(function(n){return '<div><label for="r_'+n[0]+'">'+n[1]+'</label><input type="number" min="0" step="any" inputmode="decimal" id="r_'+n[0]+'"></div>'}).join("");
+el("rCopy").onclick=function(){copyTxt(repText(getRep()),this,"Скопировать для чата")};
+el("rSend").onclick=function(){var o=getRep();if(!RDB){note("Отправка в журнал недоступна в этом окне. Скопируйте отчёт и пришлите в чат.");return}
+RDB.doc("reports/"+o.date+"_"+o.emp).set(o).then(function(){note("Отчёт отправлен: "+o.name+", "+o.date);["rDone","rBlock","rPlan"].forEach(function(i){el(i).value=""});NUMS.forEach(function(n){el("r_"+n[0]).value=""})}).catch(function(x){note("Не удалось отправить ("+((x&&x.code)||"ошибка")+"). Скопируйте отчёт и пришлите в чат.")})};
+renderRep();
+try{if(window.claude&&claude.use){claude.use("db").then(function(db){if(!db){note("Журнал недоступен в этом окне, отчёт можно скопировать в чат.");return}RDB=db;
+var t=setTimeout(function(){note("Журнал пока не загрузился, данные могут быть неактуальны.")},10000);
+db.collection("reports").orderBy("date","desc").limit(200).onSnapshot(function(s){clearTimeout(t);REP=s.docs.map(function(d){return d.data()});renderRep()},function(){clearTimeout(t);note("Не удалось загрузить журнал.")})}).catch(function(){})}}catch(x){}}
+build();initRep();
+</script>
+</body>
+</html>
