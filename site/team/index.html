@@ -70,7 +70,7 @@ ul.pl{margin:0;padding-left:20px}
 <body>
 <main>
 <h1>Маклер.Хаб: команда и план</h1>
-<p class="lead" style="font-size:14px;margin-bottom:2px">Задачи, отчёты, зоны и база знаний общие для команды и обновляются сами. Расходы хранятся только в этом браузере.</p><p class="lead" id="sync" style="font-size:13px;margin-top:0"></p>
+<p class="lead" style="font-size:14px;margin-bottom:2px">Задачи, отчёты, зоны и база знаний общие для команды и обновляются сами. Расходы тоже общие.</p><p class="lead" id="sync" style="font-size:13px;margin-top:0"></p>
 <nav id="top">
 <button data-v="zh">Жамьян</button><button data-v="ar">Арюна</button><button data-v="al">Алтана</button>
 <button data-v="cal">Календарь</button><button data-v="str">Структуры</button><button data-v="kb">База знаний</button><button data-v="acc">Бухгалтерия</button><button data-v="plan">Общий план</button>
@@ -245,20 +245,20 @@ if(!S.seeded){S.tasks=SEED.map(function(s,i){return{id:i+1,emp:s[0],title:s[1],d
 if(!S.kb){S.kb=KBSEED.map(function(k){return{id:++S.n,cat:k[0],title:k[1],url:""}});}
 if(!S.exp)S.exp=[];
 if(!S.zone)S.zone=JSON.parse(JSON.stringify(ZONE));
-var API="https://script.google.com/macros/s/AKfycbwPZ63b8VVdmyiZOElytRnPbXFL4ycveNDJwBJKHp0BiWi5T-nv0MUMvmPfzCy0Y1kK/exec?k=maklerhub";/* вставьте сюда адрес из Apps Script вместе с ?k=maklerhub */
+var API="https://script.google.com/macros/s/AKfycbwPZ63b8VVdmyiZOElytRnPbXFL4ycveNDJwBJKHp0BiWi5T-nv0MUMvmPfzCy0Y1kK/exec?k=maklerhub";/* вставьте сюда адрес из Apps Script вместе с ?k=ВАШ_ПАРОЛЬ */
 var R=0,dirty=0,pt=0,busy=0;
 function lsSave(){try{localStorage.setItem("mh2",JSON.stringify(S))}catch(e){}}
 function sv(){lsSave();if(API){dirty=1;clearTimeout(pt);pt=setTimeout(push,1200)}}
 function uid(){return Date.now()*100+Math.floor(Math.random()*100)}
 function setSt(t){var e=$("sync");if(e)e.textContent=t}
 function mapOf(a){var o={};(a||[]).forEach(function(x){o[x.id]=x});return o}
-function sh(){return{tasks:S.tasks,kb:S.kb,rep:S.rep,zone:S.zone,n:S.n}}
-function baseOf(d){return JSON.parse(JSON.stringify({tasks:mapOf(d.tasks),kb:mapOf(d.kb),rep:d.rep||{},zone:d.zone||{}}))}
+function sh(){return{tasks:S.tasks,kb:S.kb,exp:S.exp,rep:S.rep,zone:S.zone,n:S.n}}
+function baseOf(d){return JSON.parse(JSON.stringify({tasks:mapOf(d.tasks),kb:mapOf(d.kb),exp:mapOf(d.exp),rep:d.rep||{},zone:d.zone||{}}))}
 function mg(b,l,r){var o={},ks={},k;[b,l,r].forEach(function(m){for(k in m)ks[k]=1});
 for(k in ks){var v=JSON.stringify(l[k])===JSON.stringify(b[k])?r[k]:l[k];if(v!==undefined)o[k]=v}return o}
 function apply(rem){
-if(!S.base){S.tasks=rem.tasks||[];S.kb=rem.kb||S.kb;S.rep=rem.rep||{};S.zone=rem.zone||S.zone}
-else{var b=S.base;S.tasks=Object.values(mg(b.tasks,mapOf(S.tasks),mapOf(rem.tasks)));S.kb=Object.values(mg(b.kb,mapOf(S.kb),mapOf(rem.kb)));S.rep=mg(b.rep,S.rep,rem.rep||{});S.zone=mg(b.zone,S.zone,rem.zone||{})}
+if(!S.base){S.tasks=rem.tasks||[];S.kb=rem.kb||S.kb;S.exp=Object.values(Object.assign({},mapOf(S.exp),mapOf(rem.exp)));S.rep=rem.rep||{};S.zone=rem.zone||S.zone}
+else{var b=S.base;S.tasks=Object.values(mg(b.tasks,mapOf(S.tasks),mapOf(rem.tasks)));S.kb=Object.values(mg(b.kb,mapOf(S.kb),mapOf(rem.kb)));S.exp=Object.values(mg(b.exp||{},mapOf(S.exp),mapOf(rem.exp)));S.rep=mg(b.rep,S.rep,rem.rep||{});S.zone=mg(b.zone,S.zone,rem.zone||{})}
 S.n=Math.max(S.n,rem.n||0);S.base=baseOf(rem);lsSave()}
 function rerender(){var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;renderAll()}
 function pull(){if(!API||busy||dirty)return;busy=1;
@@ -313,7 +313,7 @@ h+='<div class="card"><h2>План на месяц: '+MON[new Date().getMonth()]
 h+='<div class="card"><button class="act alt" data-back style="margin:0 0 10px">← Назад в календарь</button><h2>'+lab(FD)+'</h2>'+rows(on(cur,FD),"Задач нет.")+'</div>'+addForm(cur,FD);
 }else{
 var r=repData();
-h+='<div class="card"><h2>Отчёт за сегодня</h2><p class="lead">'+lab(td)+'. «Сделано» и «План на завтра» берутся из задач, их можно править.</p><div class="fld">'+NUMS.map(function(n){return'<div><label>'+n[1]+'<input type="number" min="0" step="any" inputmode="decimal" data-r="'+n[0]+'" value="'+esc(r[n[0]])+'"></label></div>'}).join("")+'</div><div class="fld" style="grid-template-columns:1fr">'+[["done","Сделано"],["block","Что мешает завтра"],["plan","План на завтра"]].map(function(x){return'<div><label>'+x[1]+'<textarea data-r="'+x[0]+'">'+esc(r[x[0]])+'</textarea></label></div>'}).join("")+'</div><button class="act" data-copy="rep">Скопировать отчёт</button><button class="act alt" data-refill>Обновить из задач</button></div>';
+h+='<div class="card"><h2>Отчёт за сегодня</h2><p class="lead">'+lab(td)+'. «Сделано» и «План на завтра» берутся из задач, их можно править.</p><div class="fld">'+NUMS.map(function(n){return'<div><label>'+n[1]+'<input type="number" min="0" step="any" inputmode="decimal" data-r="'+n[0]+'" value="'+esc(r[n[0]])+'"></label></div>'}).join("")+'</div><div class="fld" style="grid-template-columns:1fr">'+[["done","Сделано"],["block","Что мешает завтра"],["plan","План на завтра"]].map(function(x){return'<div><label>'+x[1]+'<textarea data-r="'+x[0]+'">'+esc(r[x[0]])+'</textarea></label></div>'}).join("")+'</div><button class="act" data-copy="rep">Скопировать отчёт</button><button class="act" data-send="rep">Отправить руководителю в MAX</button><button class="act alt" data-refill>Обновить из задач</button></div>';
 }
 $("emp").innerHTML=h}
 
@@ -333,6 +333,11 @@ else{var u={};S.tasks.forEach(function(t){if(t.emp===cur&&t.date.slice(0,7)===td
 var o=title+": "+nm(cur)+(kind==="today"?", "+lab(td):"")+"\n",any=false;
 days.forEach(function(d){var ts=on(cur,d);if(!ts.length)return;any=true;if(kind!=="today")o+="\n"+lab(d)+"\n";ts.forEach(function(t,i){o+=(i+1)+". ["+LV[t.lvl]+"] "+t.title+(t.done?" (готово)":"")+"\n"})});
 return any?o:o+"Задач нет"}
+function sendRep(b){sendText(b,repText())}
+function sendText(b,txt){if(!API){alert("Отправка не подключена");return}
+var l=b.textContent;b.textContent="Отправляю…";b.disabled=true;
+function fin(t){b.disabled=false;b.textContent=t;setTimeout(function(){b.textContent=l},2500)}
+fetch(API,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({send:{to:"ar",text:txt}})}).then(function(r){return r.json()}).then(function(j){fin(j&&j.ok?"Отправлено":"Не отправлено")}).catch(function(){fin("Нет связи")})}
 function copyTxt(b,t){var l=b.textContent,d=function(){b.textContent="Скопировано";setTimeout(function(){b.textContent=l},1800)};
 function fb(){var a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy")}catch(x){}a.remove();d()}
 try{navigator.clipboard.writeText(t).then(d,fb)}catch(x){fb()}}
@@ -373,7 +378,7 @@ h+='<h2>Бухгалтерия: расходы</h2><p class="note" style="margin
 h+='<div class="card"><div class="calh"><button class="act alt" data-am="-1" aria-label="Предыдущий месяц">‹</button><h2 style="margin:0">'+MON[m]+' '+y+'</h2><button class="act alt" data-am="1" aria-label="Следующий месяц">›</button></div><p class="lead" style="margin:0">Итого расходов за месяц</p><div style="font-size:30px;font-weight:800">'+rub(tot)+'</div></div>';
 h+='<div class="grid"><div class="card"><h3 style="margin-top:0">По категориям</h3>'+parts(sumBy(ms,"cat"),tot)+'</div><div class="card"><h3 style="margin-top:0">Кто оплатил</h3>'+parts(sumBy(ms,"who"),tot)+'</div></div>';
 h+='<div class="card acf"><h3 style="margin-top:0">Добавить расход</h3><div class="fld"><div><label>Дата<input type="date" class="e-d" value="'+td+'"></label></div><div><label>Сумма, ₽<input type="number" min="0" step="0.01" inputmode="decimal" class="e-s"></label></div><div><label>Категория<select class="e-c">'+ACAT.map(function(c){return'<option>'+c+'</option>'}).join("")+'</select></label></div><div><label>Кто оплатил<select class="e-w">'+WHO.map(function(c){return'<option>'+c+'</option>'}).join("")+'</select></label></div></div><div class="fld" style="grid-template-columns:1fr"><div><label>Комментарий<input class="e-n" maxlength="150" placeholder="За что"></label></div></div><button class="act" data-aadd>Добавить расход</button></div>';
-h+='<div class="card"><h3 style="margin-top:0">Расходы за месяц</h3>'+(ms.length?ms.map(function(x){return'<div class="t"><div class="tb"><div class="tt"><b>'+rub(x.sum)+'</b> · '+esc(x.cat)+(x.note?': '+esc(x.note):"")+'</div><div class="meta"><span style="font-size:14px;color:var(--muted)">'+lab(x.date)+' · '+esc(x.who)+'</span><button class="x" data-adel="'+x.id+'" aria-label="Удалить">×</button></div></div></div>'}).join(""):'<p class="lead">Расходов за этот месяц нет.</p>')+'<button class="act" data-acopy>Скопировать итоги месяца</button><button class="act alt" data-acsv>Скачать CSV</button></div>';
+h+='<div class="card"><h3 style="margin-top:0">Расходы за месяц</h3>'+(ms.length?ms.map(function(x){return'<div class="t"><div class="tb"><div class="tt"><b>'+rub(x.sum)+'</b> · '+esc(x.cat)+(x.note?': '+esc(x.note):"")+'</div><div class="meta"><span style="font-size:14px;color:var(--muted)">'+lab(x.date)+' · '+esc(x.who)+'</span><button class="x" data-adel="'+x.id+'" aria-label="Удалить">×</button></div></div></div>'}).join(""):'<p class="lead">Расходов за этот месяц нет.</p>')+'<button class="act" data-acopy>Скопировать итоги месяца</button><button class="act" data-asend>Отправить руководителю в MAX</button><button class="act alt" data-acsv>Скачать CSV</button></div>';
 $("acc").innerHTML=h}
 function accText(){var ms=S.exp.filter(function(x){return x.date.slice(0,7)===AM}),tot=0;ms.forEach(function(x){tot+=x.sum});
 var f=function(o){return Object.keys(o).sort(function(a,b){return o[b]-o[a]}).map(function(k){return"• "+k+": "+rub(o[k])}).join("\n")};
@@ -392,7 +397,8 @@ else if(d.go){var t0=byId(d.go);if(t0){FID=t0.id;FD=t0.date;show(t0.emp);sub="da
 else if(d.back!==undefined){var x=pd(FD);cy=x.getFullYear();cm=x.getMonth();sel=FD;FID=0;show("cal")}
 else if(d.sub){FID=0;sub=d.sub;renderEmp()}
 else if(d.copy)copyTxt(b,d.copy==="rep"?repText():d.copy==="zone"?zoneText():planText(d.copy));
-else if(d.add!==undefined)addTask(b.closest(".addf"));
+else if(d.send!==undefined)sendRep(b);
+ else if(d.add!==undefined)addTask(b.closest(".addf"));
 else if(d.del){S.tasks=S.tasks.filter(function(t){return t.id!=d.del});sv();renderAll()}
 else if(d.cal){cm+=+d.cal;if(cm<0){cm=11;cy--}if(cm>11){cm=0;cy++}renderCal()}
 else if(d.day){sel=d.day;renderCal()}
@@ -403,9 +409,10 @@ else if(d.zdel){var pz=d.zdel.split(":");S.zone[cur][pz[0]].splice(+pz[1],1);sv(
 else if(d.zadd){var zi=b.closest(".zadd").querySelector(".z-new"),zt=zi.value.trim();if(!zt){zi.focus();return}S.zone[cur][d.zadd].push(zt.slice(0,200));sv();renderEmp()}
 else if(d.zreset!==undefined){if(confirm("Вернуть зону ответственности к исходному тексту? Ваши правки пропадут.")){S.zone[cur]=JSON.parse(JSON.stringify(ZONE[cur]));sv();renderEmp()}}
 else if(d.am){var q=new Date(+AM.slice(0,4),+AM.slice(5,7)-1+ +d.am,1);AM=iso(q).slice(0,7);renderAcc()}
-else if(d.aadd!==undefined){var fa=b.closest(".acf"),si=fa.querySelector(".e-s"),sm=parseFloat(si.value);if(!(sm>0)){si.focus();return}var ed=fa.querySelector(".e-d").value||iso(new Date());S.exp.push({id:++S.n,date:ed,sum:Math.round(sm*100)/100,cat:fa.querySelector(".e-c").value,who:fa.querySelector(".e-w").value,note:fa.querySelector(".e-n").value.trim().slice(0,150)});AM=ed.slice(0,7);sv();renderAcc()}
+else if(d.aadd!==undefined){var fa=b.closest(".acf"),si=fa.querySelector(".e-s"),sm=parseFloat(si.value);if(!(sm>0)){si.focus();return}var ed=fa.querySelector(".e-d").value||iso(new Date());S.exp.push({id:uid(),date:ed,sum:Math.round(sm*100)/100,cat:fa.querySelector(".e-c").value,who:fa.querySelector(".e-w").value,note:fa.querySelector(".e-n").value.trim().slice(0,150)});AM=ed.slice(0,7);sv();renderAcc()}
 else if(d.adel){S.exp=S.exp.filter(function(x){return x.id!=d.adel});sv();renderAcc()}
 else if(d.acopy!==undefined)copyTxt(b,accText());
+ else if(d.asend!==undefined)sendText(b,accText());
 else if(d.acsv!==undefined){var bl=new Blob([csvText()],{type:"text/csv;charset=utf-8"}),la=document.createElement("a");la.href=URL.createObjectURL(bl);la.download="rashody.csv";document.body.appendChild(la);la.click();la.remove();setTimeout(function(){URL.revokeObjectURL(la.href)},1000)}
 else if(d.kadd!==undefined){var f=b.closest(".kba"),ti=f.querySelector(".k-t"),t=ti.value.trim();if(!t){ti.focus();return}S.kb.push({id:uid(),cat:f.querySelector(".k-c").value,title:t.slice(0,150),url:f.querySelector(".k-u").value.trim()});sv();renderKb()}
 else if(d.kdel){S.kb=S.kb.filter(function(k){return k.id!=d.kdel});sv();renderKbList()}
