@@ -245,7 +245,7 @@ if(!S.seeded){S.tasks=SEED.map(function(s,i){return{id:i+1,emp:s[0],title:s[1],d
 if(!S.kb){S.kb=KBSEED.map(function(k){return{id:++S.n,cat:k[0],title:k[1],url:""}});}
 if(!S.exp)S.exp=[];
 if(!S.zone)S.zone=JSON.parse(JSON.stringify(ZONE));
-var API="https://script.google.com/macros/s/AKfycbwPZ63b8VVdmyiZOElytRnPbXFL4ycveNDJwBJKHp0BiWi5T-nv0MUMvmPfzCy0Y1kK/exec?k=maklerhub";/* вставьте сюда адрес из Apps Script вместе с ?k=ВАШ_ПАРОЛЬ */
+var API="https://script.google.com/macros/s/AKfycbwPZ63b8VVdmyiZOElytRnPbXFL4ycveNDJwBJKHp0BiWi5T-nv0MUMvmPfzCy0Y1kK/exec?k=maklerhub";/* вставьте сюда адрес из Apps Script вместе с ?k=maklerhub */
 var R=0,dirty=0,pt=0,busy=0;
 function lsSave(){try{localStorage.setItem("mh2",JSON.stringify(S))}catch(e){}}
 function sv(){lsSave();if(API){dirty=1;clearTimeout(pt);pt=setTimeout(push,1200)}}
