@@ -333,7 +333,7 @@ S.ml=back.concat(S.ml);
 if(!S.mt.some(function(x){return x.id===9003}))S.mt.push({id:9003,l:9002,name:"Домстрой Иркутск",contact:"Светлана",phone:"",date:"2026-12-08",time:"",n:"",note:"Встреча 8 декабря, приехать к 13:00 (окно 10:00–13:00). Согласовано в переписке с Арюной.",st:2,emp:"zh"});
 localStorage.setItem("mh_ml2","1");lsSave();setTimeout(sv,300)}}catch(e){}
 function lsSave(){try{localStorage.setItem("mh2",JSON.stringify(S))}catch(e){}}
-function sv(){lsSave();if(API){dirty=1;clearTimeout(pt);pt=setTimeout(push,1200)}}
+function sv(){lsSave();if(API){dirty=1;clearTimeout(pt);pt=setTimeout(push,400)}}
 function uid(){return Date.now()*100+Math.floor(Math.random()*100)}
 function setSt(t){var e=$("sync");if(e)e.textContent=t}
 function mapOf(a){var o={};(a||[]).forEach(function(x){o[x.id]=x});return o}
@@ -350,8 +350,14 @@ S.pg=S.base?mg(S.base.pg||{},S.pg||{},rem.pg||{}):Object.assign({},S.pg,rem.pg);
 ensureMeet();S.n=Math.max(S.n,rem.n||0);S.base=baseOf(rem);lsSave()}
 function rerender(){applyPages();if(DR&&DR.on)return;var ae=document.activeElement;if(ae&&ae.isContentEditable)return;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;renderAll()}
 function pull(){if(!API||busy||dirty)return;busy=1;
-fetch(API+(API.indexOf("?")>0?"&":"?")+"t="+Date.now()).then(function(r){return r.json()}).then(function(j){busy=0;
-if(!j||j.err||j.ver===undefined)throw 0;R=j.ver;
+var q=function(v){return fetch(API+(API.indexOf("?")>0?"&":"?")+(v?"v=1&":"")+"t="+Date.now()).then(function(r){return r.json()})};
+q(1).then(function(j){
+if(j&&!j.err&&j.ver!==undefined&&j.data===undefined&&j.ver===R&&R>0)return null;
+return q(0)
+}).then(function(j){busy=0;
+if(j===null){setSt("Синхронизировано");return}
+if(!j||j.err||j.ver===undefined)throw 0;
+R=j.ver;
 if(!j.data){dirty=1;push();return}
 var before=JSON.stringify(sh());apply(j.data);if(JSON.stringify(sh())!==before)rerender();
 if(JSON.stringify(baseOf(sh()))!==JSON.stringify(S.base)){dirty=1;push()}else setSt("Синхронизировано")
@@ -684,7 +690,7 @@ else if(a==="card"){var c=document.createElement("div");c.className="card";c.inn
 document.addEventListener("input",function(e){if(!e.target.isContentEditable)return;var k=pgKey(e.target);if(k)pgSave(k)});
 document.addEventListener("keydown",function(e){var t=e.target;if(e.key!=="Enter"||!t.isContentEditable||!pgKey(t))return;e.preventDefault();if(t.tagName==="LI"){var x=pgNew(t.parentNode);t.after(x);pgSave(pgKey(x));pgFocus(x)}else t.blur()});
 document.addEventListener("paste",function(e){var t=e.target.nodeType===1?e.target:e.target.parentNode;if(!t.isContentEditable||!pgKey(t))return;e.preventDefault();document.execCommand("insertText",false,(e.clipboardData.getData("text/plain")||"").replace(/\s*\n\s*/g," "))});
-if(API){setSt("Подключаюсь…");pull();setInterval(pull,15000);document.addEventListener("visibilitychange",function(){if(!document.hidden)pull()})}
+if(API){setSt("Подключаюсь…");pull();setInterval(function(){if(!document.hidden)pull()},5000);document.addEventListener("visibilitychange",function(){if(!document.hidden)pull()})}
 show("zh");
 </script>
 </body>
