@@ -119,6 +119,8 @@ body{padding-bottom:64px}
 .ki{font-size:44px;line-height:1.1}.kn{font-size:13px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.kh{font-size:11px;color:var(--muted)}
 .kf.empty{border-style:dashed}.kf.empty .ki{opacity:.45}
 .km{position:absolute;top:4px;right:4px;width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:18px;cursor:pointer}.km:hover{background:var(--tint)}
+#kbl .note:empty{display:none}
+.kmn{position:absolute;top:36px;right:4px;left:4px;z-index:4;display:grid;gap:4px;padding:6px;background:var(--surface);border:1px solid var(--lake);border-radius:10px;box-shadow:0 10px 24px #0007}.kmn button{font:inherit;font-size:13px;font-weight:600;min-height:40px;padding:6px;border:0;border-radius:8px;background:var(--tint);color:var(--ink);cursor:pointer}.kmn .kmd{color:#ff9d8a;width:100%!important}
 .kba summary{cursor:pointer}
 .khead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.khead h3{margin:0}.khead .act{margin:0}
 .knew{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.knew input{flex:1 1 180px;min-width:0;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}.knew .act{margin:0}
@@ -343,6 +345,9 @@ syncTeam();
 ensureMeet();
 var API="https://script.google.com/macros/s/AKfycbwPZ63b8VVdmyiZOElytRnPbXFL4ycveNDJwBJKHp0BiWi5T-nv0MUMvmPfzCy0Y1kK/exec?k=maklerhub";/* вставьте сюда адрес из Apps Script вместе с ?k=ВАШ_ПАРОЛЬ */
 var R=0,dirty=0,pt=0,busy=0;
+// запрос с ограничением по времени: зависшее соединение не должно останавливать синхронизацию
+function jf(u,o,ms){var c=window.AbortController?new AbortController():null,t;o=o||{};if(c)o.signal=c.signal;
+return Promise.race([fetch(u,o).then(function(r){return r.json()}),new Promise(function(_,no){t=setTimeout(function(){if(c)c.abort();no(new Error("timeout"))},ms||20000)})]).then(function(j){clearTimeout(t);return j},function(e){clearTimeout(t);throw e})}
 try{if(!localStorage.getItem("mh_ml2")){var back=[],hv=function(i){return S.ml.some(function(x){return x.id===i})};
 if(!hv(9001))back.push({id:9001,name:"Агентства",label:"Сколько риелторов"});
 if(!hv(9002))back.push({id:9002,name:"Застройщики",label:"ЖК и проекты"});
@@ -368,24 +373,24 @@ S.pg=S.base?mg(S.base.pg||{},S.pg||{},rem.pg||{}):Object.assign({},S.pg,rem.pg);
 ensureMeet();S.n=Math.max(S.n,rem.n||0);S.base=baseOf(rem);lsSave()}
 function rerender(){applyPages();if(DR&&DR.on)return;var ae=document.activeElement;if(ae&&ae.isContentEditable)return;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;renderAll()}
 function pull(){if(!API||busy||dirty)return;busy=1;
-var q=function(v){return fetch(API+(API.indexOf("?")>0?"&":"?")+(v?"v=1&":"")+"t="+Date.now()).then(function(r){return r.json()})};
+var q=function(v){return jf(API+(API.indexOf("?")>0?"&":"?")+(v?"v=1&":"")+"t="+Date.now())};
 q(1).then(function(j){
 if(j&&!j.err&&j.ver!==undefined&&j.data===undefined&&j.ver===R&&R>0)return null;
 return q(0)
 }).then(function(j){busy=0;
 if(j===null){setSt("Синхронизировано");return}
-if(!j||j.err||j.ver===undefined)throw 0;
+if(j&&j.err==="key")throw"key";if(!j||j.err||j.ver===undefined)throw 0;
 R=j.ver;
 if(!j.data){dirty=1;push();return}
 var before=JSON.stringify(sh());apply(j.data);if(JSON.stringify(sh())!==before)rerender();
 if(JSON.stringify(baseOf(sh()))!==JSON.stringify(S.base)){dirty=1;push()}else setSt("Синхронизировано")
-}).catch(function(){busy=0;setSt("Нет связи с общим хранилищем")})}
+}).catch(function(e){busy=0;setSt(e==="key"?"Ошибка: пароль на странице не совпадает с паролем в скрипте":"Нет связи с общим хранилищем, повторяю…")})}
 function push(){if(!API)return;if(busy){clearTimeout(pt);pt=setTimeout(push,1000);return}
 busy=1;setSt("Сохраняю…");var P=JSON.stringify(sh());
-fetch(API,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({ver:R,data:JSON.parse(P)})}).then(function(r){return r.json()}).then(function(j){busy=0;
+jf(API,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({ver:R,data:JSON.parse(P)})},30000).then(function(j){busy=0;if(j.err==="key")throw"key";if(j.err==="busy"){clearTimeout(pt);pt=setTimeout(push,2000);return}
 if(j.ok){R=j.ver;S.base=baseOf(JSON.parse(P));lsSave();if(JSON.stringify(sh())===P){dirty=0;setSt("Синхронизировано")}else{clearTimeout(pt);pt=setTimeout(push,800)}}
 else if(j.data){R=j.ver;apply(j.data);rerender();push()}else throw 0
-}).catch(function(){busy=0;setSt("Нет связи, повторю через 10 секунд");clearTimeout(pt);pt=setTimeout(push,10000)})}
+}).catch(function(e){busy=0;setSt(e==="key"?"Не сохранено: пароль на странице не совпадает с паролем в скрипте":"Не сохранено, нет связи. Повторю через 5 секунд, не закрывайте страницу");clearTimeout(pt);pt=setTimeout(push,5000)})}
 var pad=function(n){return(n<10?"0":"")+n};
 var iso=function(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 var pd=function(s){var a=s.split("-");return new Date(+a[0],a[1]-1,+a[2])};
@@ -482,7 +487,9 @@ function addFolder(){var i=document.querySelector(".k-nf"),n=i.value.trim().slic
 function kOk(k){return!!k.url&&k.url.toLowerCase().indexOf("https://")===0}
 function kIcon(k){var u=((k.url||"")+" "+k.title).toLowerCase();if(u.indexOf("/spreadsheets/")>-1||/\.(xlsx?|csv)\b/.test(u))return"📊";if(u.indexOf("/presentation/")>-1||/\.pptx?\b/.test(u))return"📽️";if(u.indexOf("/folders/")>-1)return"📂";if(/\.pdf\b/.test(u))return"📕";if(/youtu|rutube|\.mp4\b/.test(u)||k.cat==="Видеоуроки")return"🎬";if(/\.(jpe?g|png)\b/.test(u))return"🖼️";return"📄"}
 function kTile(k){var ok=kOk(k),inner='<span class="ki" aria-hidden="true">'+kIcon(k)+'</span><span class="kn">'+esc(k.title)+'</span>'+(ok?"":'<span class="kh">нет файла</span>');
-return'<div class="kw">'+(ok?'<a class="kf" href="'+esc(k.url)+'" target="_blank" rel="noopener">'+inner+'</a>':'<button class="kf empty" data-kedit="'+k.id+'">'+inner+'</button>')+'<button class="km" data-kedit="'+k.id+'" aria-label="Настроить: '+esc(k.title)+'">⋯</button></div>'}
+return'<div class="kw">'+(ok?'<a class="kf" href="'+esc(k.url)+'" target="_blank" rel="noopener">'+inner+'</a>':'<button class="kf empty" data-kedit="'+k.id+'">'+inner+'</button>')+'<button class="km" data-kmenu="'+k.id+'" aria-label="Действия: '+esc(k.title)+'" aria-expanded="'+(KMO==k.id)+'">⋯</button>'+(KMO==k.id?'<div class="kmn"><button data-kedit="'+k.id+'">✏️ Изменить ссылку</button><button class="kmd" data-kdel="'+k.id+'">🗑 Удалить</button></div>':"")+'</div>'}
+var KMO=0;
+document.addEventListener("click",function(e){if(KMO&&!e.target.closest(".kmn,.km")){KMO=0;if(V==="kb"&&$("kbl"))setTimeout(renderKbList,0)}});
 function kEdit(){var k=S.kb.filter(function(x){return x.id==KE})[0];if(!k)return"";
 return'<div class="card ked"><h3 style="margin-top:0">'+kIcon(k)+' '+esc(k.title)+'</h3><p class="lead" style="font-size:14px">Вставьте ссылку на документ с Google Диска (начинается с https://). После этого значок будет открывать документ.</p><div class="fld" style="grid-template-columns:1fr"><div><input type="url" data-k="'+k.id+'" placeholder="https://…" value="'+esc(k.url)+'" aria-label="Ссылка на документ"></div></div><button class="act" data-kclose>Готово</button><button class="act alt" data-kdel="'+k.id+'">Удалить файл</button></div>'}
 var UPMSG="";
@@ -500,12 +507,15 @@ S.kb.push({id:uid(),cat:folder,title:f.name.slice(0,150),url:j.url});sv();done++
 UPBUSY=0;upSay("Загружено: "+done+(bad.length?". Не загрузилось: "+bad.join(", "):""))}
 document.addEventListener("change",function(e){var t=e.target;if(t.dataset.upfile===undefined||!t.files.length)return;var a=[].slice.call(t.files);t.value="";t.blur();upload(a,KF)});
 function renderKbList(){var q=KQ.trim().toLowerCase(),h=kEdit();
-if(!q&&!KF){h+='<div class="kg">'+cats().map(function(c,i){var n=S.kb.filter(function(k){return k.cat===c}).length;return'<button class="kf kd" data-kfold="'+i+'"><span class="ki" aria-hidden="true">📁</span><span class="kn">'+esc(c)+'</span><span class="kh">файлов: '+n+'</span></button>'}).join("")+'</div><div class="knew"><input class="k-nf" maxlength="60" placeholder="Название новой папки" aria-label="Название новой папки"><button class="act" data-fadd>Создать папку</button></div>'}
+if(!q&&!KF){h+='<div class="kg">'+cats().map(function(c,i){var n=S.kb.filter(function(k){return k.cat===c}).length;return'<div class="kw"><button class="kf kd" data-kfold="'+i+'"><span class="ki" aria-hidden="true">📁</span><span class="kn">'+esc(c)+'</span><span class="kh">файлов: '+n+'</span></button><button class="km" data-kmenu="f'+i+'" aria-label="Действия с папкой: '+esc(c)+'">⋯</button>'+(KMO==="f"+i?'<div class="kmn"><button class="kmd" data-fdel="'+i+'">🗑 Удалить папку</button></div>':"")+'</div>'}).join("")+'</div><div class="knew"><input class="k-nf" maxlength="60" placeholder="Название новой папки" aria-label="Название новой папки"><button class="act" data-fadd>Создать папку</button></div>'}
 else{var it=S.kb.filter(function(k){return q?k.title.toLowerCase().indexOf(q)>-1:k.cat===KF});
-h+=(q?'<h3>Найдено: '+it.length+'</h3>':'<button class="act alt" data-kfold="-1" style="margin:0 0 8px">← Все папки</button><div class="khead"><h3>📂 '+esc(KF)+'</h3><button class="act alt" data-fdel>🗑 Удалить папку</button></div>')+(it.length?'<div class="kg">'+it.map(kTile).join("")+'</div>':'<p class="lead">Здесь пока пусто.</p>')+upHtml()}
+h+=(q?'<h3>Найдено: '+it.length+'</h3>':'<button class="act alt" data-kfold="-1" style="margin:0 0 8px">← Все папки</button><h3>📂 '+esc(KF)+'</h3>')+(it.length?'<div class="kg">'+it.map(kTile).join("")+'</div>':'<p class="lead">Здесь пока пусто.</p>')+upHtml()+(q?"":kAdd())}
 $("kbl").innerHTML=h}
+var KL="",KN="";
+function kAdd(){return'<div class="card kba"><h3 style="margin-top:0">🔗 Вставить ссылку</h3><div class="fld" style="grid-template-columns:1fr"><div><input class="k-u" type="url" placeholder="Вставьте ссылку: https://…" value="'+esc(KL)+'" aria-label="Ссылка на документ"></div><div><input class="k-t" maxlength="150" placeholder="Название (необязательно)" value="'+esc(KN)+'" aria-label="Название"></div></div><button class="act" data-kadd>Добавить</button></div>'}
+document.addEventListener("input",function(e){var c=e.target.classList;if(!c)return;if(c.contains("k-u"))KL=e.target.value;if(c.contains("k-t"))KN=e.target.value});
 function renderKb(){
-$("kb").innerHTML='<h2>База знаний</h2><div class="fld" style="grid-template-columns:1fr"><div><input id="kbq" type="search" placeholder="Поиск файла" value="'+esc(KQ)+'" aria-label="Поиск"></div></div><div id="kbl"></div><details class="card kba"><summary><b>＋ Добавить файл</b></summary><div class="fld"><div><label>Папка<select class="k-c">'+cats().map(function(c){return'<option'+(c===KF?" selected":"")+'>'+esc(c)+'</option>'}).join("")+'</select></label></div><div><label>Название<input class="k-t" maxlength="150"></label></div><div><label>Ссылка на документ<input class="k-u" type="url" placeholder="https://…"></label></div></div><button class="act" data-kadd>Добавить</button></details>'
+$("kb").innerHTML='<h2>База знаний</h2><div class="fld" style="grid-template-columns:1fr"><div><input id="kbq" type="search" placeholder="Поиск файла" value="'+esc(KQ)+'" aria-label="Поиск"></div></div><div id="kbl"></div>'
 renderKbList()}
 var ACAT=["Выплаты сотрудникам","Реклама","Поездки (в том числе Иркутск)","Сервисы и подписки","Офис и связь","Налоги и взносы","Прочее"];
 var WHO=["Жамьян","Арюна","Алтана","Компания"];
@@ -613,12 +623,13 @@ else if(d.adel){S.exp=S.exp.filter(function(x){return x.id!=d.adel});sv();render
 else if(d.acopy!==undefined)copyTxt(b,accText());
  else if(d.asend!==undefined)sendText(b,accText());
 else if(d.acsv!==undefined){var bl=new Blob([csvText()],{type:"text/csv;charset=utf-8"}),la=document.createElement("a");la.href=URL.createObjectURL(bl);la.download="rashody.csv";document.body.appendChild(la);la.click();la.remove();setTimeout(function(){URL.revokeObjectURL(la.href)},1000)}
-else if(d.kadd!==undefined){var f=b.closest(".kba"),ti=f.querySelector(".k-t"),t=ti.value.trim();if(!t||!f.querySelector(".k-c").value){ti.focus();return}S.kb.push({id:uid(),cat:f.querySelector(".k-c").value,title:t.slice(0,150),url:f.querySelector(".k-u").value.trim()});KF=f.querySelector(".k-c").value;KQ="";sv();renderKb()}
-else if(d.kdel)mConfirm(b,function(){S.kb=S.kb.filter(function(k){return k.id!=d.kdel});KE=0;sv();renderKbList()})
-else if(d.fdel!==undefined)mConfirm(b,function(){S.kb=S.kb.filter(function(k){return k.cat!==KF});S.fo=S.fo||{};S.fo[KF]=0;KF="";KE=0;sv();renderKb()})
+else if(d.kadd!==undefined){var f=b.closest(".kba"),ui=f.querySelector(".k-u"),u=ui.value.trim();if(u.toLowerCase().indexOf("https://")!==0){ui.value="";ui.placeholder="Нужна ссылка, начинающаяся с https://";KL="";ui.focus();return}var t=f.querySelector(".k-t").value.trim()||"Документ "+(S.kb.filter(function(k){return k.cat===KF}).length+1);S.kb.push({id:uid(),cat:KF,title:t.slice(0,150),url:u});KL=KN="";sv();renderKb()}
+else if(d.kdel)mConfirm(b,function(){KMO=0;S.kb=S.kb.filter(function(k){return k.id!=d.kdel});KE=0;sv();renderKbList()})
+else if(d.fdel!==undefined)mConfirm(b,function(){var n=cats()[+d.fdel];if(n===undefined)return;S.kb=S.kb.filter(function(k){return k.cat!==n});S.fo=S.fo||{};S.fo[n]=0;KMO=0;KE=0;sv();renderKb()})
 else if(d.fadd!==undefined)addFolder()
-else if(d.kfold!==undefined){UPMSG="";KF=cats()[+d.kfold]||"";KE=0;renderKb()}
-else if(d.kedit){KE=d.kedit;renderKbList();$("kbl").scrollIntoView({block:"start"})}
+else if(d.kfold!==undefined){UPMSG="";KMO=0;KL=KN="";KF=cats()[+d.kfold]||"";KE=0;renderKb()}
+else if(d.kmenu){KMO=KMO==d.kmenu?0:d.kmenu;renderKbList()}
+else if(d.kedit){KMO=0;KE=d.kedit;renderKbList();$("kbl").scrollIntoView({block:"start"})}
 else if(d.kclose!==undefined){KE=0;renderKbList()}
 else if(d.st){["dev","rl","bn"].forEach(function(k){$("st_"+k).hidden=k!==d.st});document.querySelectorAll("#strTabs button").forEach(function(x){x.classList.toggle("on",x.dataset.st===d.st)})}
 });
@@ -708,11 +719,13 @@ else if(a==="card"){var c=document.createElement("div");c.className="card";c.inn
 document.addEventListener("input",function(e){if(!e.target.isContentEditable)return;var k=pgKey(e.target);if(k)pgSave(k)});
 document.addEventListener("keydown",function(e){var t=e.target;if(e.key!=="Enter"||!t.isContentEditable||!pgKey(t))return;e.preventDefault();if(t.tagName==="LI"){var x=pgNew(t.parentNode);t.after(x);pgSave(pgKey(x));pgFocus(x)}else t.blur()});
 document.addEventListener("paste",function(e){var t=e.target.nodeType===1?e.target:e.target.parentNode;if(!t.isContentEditable||!pgKey(t))return;e.preventDefault();document.execCommand("insertText",false,(e.clipboardData.getData("text/plain")||"").replace(/\s*\n\s*/g," "))});
-if(API){setSt("Подключаюсь…");pull();setInterval(function(){if(!document.hidden)pull()},5000);document.addEventListener("visibilitychange",function(){if(!document.hidden)pull()})}
+if(API){setSt("Подключаюсь…");pull();setInterval(function(){if(!document.hidden)pull()},8000);window.addEventListener("online",function(){if(dirty)push();else pull()});document.addEventListener("visibilitychange",function(){if(!document.hidden)pull()})}
+document.addEventListener("change",function(e){var t=e.target;if(t.dataset.tbot===undefined)return;var v=t.value.trim().replace(/^https?:\/\/max\.ru\//i,"").replace(/^@/,"").split(/[?\/#]/)[0];
+if(v&&!/^[A-Za-z0-9_.-]{3,80}$/.test(v)){alert("Не похоже на имя бота. Вставьте ссылку вида https://max.ru/имя_бота");return}S.bot=v;sv();t.blur();renderTeam()});
 var TCN=["Голубой","Жёлтый","Зелёный","Розовый","Фиолетовый","Оранжевый"];
 function drawTeam(){$("tm").innerHTML='<span>👥 Команда</span>'+E.map(function(e){return'<button data-v="'+esc(e[0])+'"><i aria-hidden="true">👤</i> '+esc(e[1])+'</button>'}).join("")+'<button data-v="team"><i aria-hidden="true">⚙️</i> Состав</button>';document.querySelectorAll("#top button").forEach(function(b){b.classList.toggle("on",b.dataset.v===V)})}
 function tmOf(t){var c=t.closest("[data-tid]");return c&&S.team.filter(function(m){return m.id===c.dataset.tid})[0]}
-function renderTeam(){$("team").innerHTML='<h2>Команда</h2><p class="lead" style="font-size:14px">Добавляйте и убирайте сотрудников, изменения видят все. MAX user_id нужен для уведомлений: сотрудник нажимает «Начать» в боте MAX, а id можно вписать сюда или он подтянется скриптом.</p>'+S.team.map(function(m){return'<div class="card" data-tid="'+esc(m.id)+'"><div class="fld"><div><label>Имя<input data-tf="name" maxlength="40" value="'+esc(m.name)+'"></label></div><div><label>Роль<input data-tf="role" maxlength="80" value="'+esc(m.role)+'"></label></div><div><label>Цвет<select data-tf="color">'+TC.map(function(c,i){return'<option value="'+c+'"'+(c===m.color?" selected":"")+'>'+TCN[i]+'</option>'}).join("")+(TC.indexOf(m.color)<0?'<option value="'+esc(m.color)+'" selected>Текущий</option>':"")+'</select></label></div><div><label>MAX user_id<input data-tf="uid" inputmode="numeric" value="'+esc(m.uid||"")+'"></label></div></div><label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="radio" name="boss" data-tf="boss" style="width:20px;height:20px"'+(m.boss?" checked":"")+'> Руководитель (ему уходят отчёты)</label>'+(m.uid?'<p class="lead" style="font-size:13px;margin:6px 0">✅ Подключён к боту MAX</p>':S.bot?'<button class="act" data-tlink="'+esc(m.id)+'" type="button">🔗 Скопировать ссылку-приглашение</button>':'<p class="lead" style="font-size:13px;margin:6px 0">Ссылка-приглашение появится, когда обновлён скрипт и запущен setup().</p>')+'<button class="act alt" data-tdel="'+esc(m.id)+'" type="button">Удалить сотрудника</button></div>'}).join("")+'<div class="card"><h3 style="margin-top:0">Новый сотрудник</h3><div class="fld"><div><label>Имя<input class="tn-n" maxlength="40"></label></div><div><label>Роль<input class="tn-r" maxlength="80"></label></div></div><button class="act" data-tadd type="button">Добавить</button></div>'}
+function renderTeam(){$("team").innerHTML='<h2>Команда</h2><p class="lead" style="font-size:14px">Добавляйте и убирайте сотрудников, изменения видят все. MAX user_id нужен для уведомлений: сотрудник нажимает «Начать» в боте MAX, а id можно вписать сюда или он подтянется скриптом.</p>'+'<div class="card"><div class="fld" style="grid-template-columns:1fr"><div><label>Имя бота в MAX или ссылка на него<input data-tbot placeholder="https://max.ru/имя_бота" value="'+esc(S.bot||"")+'"></label></div></div><p class="lead" style="font-size:13px;margin:0">Заполните один раз и нажмите вне поля: у сотрудников появятся ссылки-приглашения.</p></div>'+S.team.map(function(m){return'<div class="card" data-tid="'+esc(m.id)+'"><div class="fld"><div><label>Имя<input data-tf="name" maxlength="40" value="'+esc(m.name)+'"></label></div><div><label>Роль<input data-tf="role" maxlength="80" value="'+esc(m.role)+'"></label></div><div><label>Цвет<select data-tf="color">'+TC.map(function(c,i){return'<option value="'+c+'"'+(c===m.color?" selected":"")+'>'+TCN[i]+'</option>'}).join("")+(TC.indexOf(m.color)<0?'<option value="'+esc(m.color)+'" selected>Текущий</option>':"")+'</select></label></div><div><label>MAX user_id<input data-tf="uid" inputmode="numeric" value="'+esc(m.uid||"")+'"></label></div></div><label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="radio" name="boss" data-tf="boss" style="width:20px;height:20px"'+(m.boss?" checked":"")+'> Руководитель (ему уходят отчёты)</label>'+(m.uid?'<p class="lead" style="font-size:13px;margin:6px 0">✅ Подключён к боту MAX</p>':S.bot?'<button class="act" data-tlink="'+esc(m.id)+'" type="button">🔗 Скопировать ссылку-приглашение</button>':'<p class="lead" style="font-size:13px;margin:6px 0">Чтобы появилась ссылка-приглашение, впишите имя бота в поле вверху.</p>')+'<button class="act alt" data-tdel="'+esc(m.id)+'" type="button">Удалить сотрудника</button></div>'}).join("")+'<div class="card"><h3 style="margin-top:0">Новый сотрудник</h3><div class="fld"><div><label>Имя<input class="tn-n" maxlength="40"></label></div><div><label>Роль<input class="tn-r" maxlength="80"></label></div></div><button class="act" data-tadd type="button">Добавить</button></div>'}
 document.addEventListener("input",function(e){var t=e.target,f=t.dataset.tf;if(!f||f==="boss"||f==="color")return;var m=tmOf(t);if(!m)return;m[f]=f==="uid"?t.value.replace(/\D/g,""):t.value.slice(0,80);sv();syncTeam();drawTeam()});
 document.addEventListener("change",function(e){var t=e.target,f=t.dataset.tf;if(f!=="boss"&&f!=="color")return;var m=tmOf(t);if(!m)return;if(f==="boss")S.team.forEach(function(x){x.boss=x===m});else m.color=t.value;sv();syncTeam();drawTeam()});
 document.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||V!=="team")return;
