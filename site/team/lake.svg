@@ -1,0 +1,13 @@
+<svg id="day" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 210" preserveAspectRatio="none">
+<style>svg:target{--c0:#b8f3ff;--c1:#54b9da;--c2:#cae7ed;--c3:#a1cfde;--c4:#7ab7ce;--c5:#ffffff;--c6:#65b4ac;--c7:#489b99;}</style>
+<defs>
+<linearGradient id="lake" x2="0" y2="1"><stop stop-color="var(--c0,#74b7c5)"/><stop offset="1" stop-color="var(--c1,#245573)"/></linearGradient>
+</defs>
+<path fill="var(--c2,#608aac)" d="M0 120L290 34l49 52 63-16 37 13 41-24 50 29 34-8 64 29 25-14 13 4 34-23 30 7 67-41 35 31 22-6 61 38 185-25v98H0"/>
+<path fill="var(--c3,#406c93)" d="M0 70l286 30 115-39 72 49 27-7 30 5 50-15 73 30 73-19 67-41 33 11 72-45 202 35v100H0"/>
+<path fill="var(--c4,#245374)" d="M0 64l190-48 73 25 38-13 86 50 50 4 112 48 73 9 142-38 33 3 55-23 143-68 105 18v145H0"/>
+<path fill="url(#lake)" d="M0 136h1100v74H0z"/>
+<path fill="var(--c5,#bce6dc)" opacity=".64" d="M536 139h239l-121 3zm55 6h113l-66 2zm28 6h77l-43 2zm-76 13h135l-49 2zm92-7h84l-60 1zm-49 18h107l-42 2zm40 8h120l-63 2zm-89 10h101l-39 1z"/>
+<path fill="var(--c6,#193952)" d="M0 54l201-3 158 39 57 30 43 4 114 17-166 4 133 12-163 9-84 44H0zm1100-30L864 80l-46 36-110 32 190 6-130 15 332 34z"/>
+<path fill="var(--c7,#132e49)" d="M0 97l317 19 54 24 69 10 111 35-112 6 64 19H0zm1100 15-202 19-83 31-121 22 122 6-79 20h363z"/>
+</svg>
