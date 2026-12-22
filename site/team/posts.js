@@ -71,6 +71,7 @@ function mountSelf35(){
        catch{info("Проверьте ссылку HTTPS у кнопки «"+b.text+"».");return}
      }
    }
+   if(new Set(model.buttons.filter(b=>auto(b.key)).map(b=>b.key)).size!==model.buttons.filter(b=>auto(b.key)).length){info("Оставьте одну кнопку каждого типа заявки.");return}
    if(!save())return;
    // Публичная публикация защищена по ID черновика в серверной очереди.
    pending=mode==="channel"?null:loadPending();
@@ -155,7 +156,12 @@ function mountSelf35(){
    }
    busy=true;btn.disabled=true;$("#pselfCancel").disabled=true;status.textContent="Подготовка…";
    try{
-     const cfg=settings(),f=await media("get");
+     const cfg=settings();
+     if(model.buttons.some(b=>auto(b.key))){
+       try{if(await maxCall("forms",cfg.secret)!==true)throw Error()}
+       catch{throw Error("Для кнопок заявок подключите Apps Script 4.4 и проверьте код MAX.")}
+     }
+     const f=await media("get");
      if(f&&(!f.size||f.size>8*1024*1024))throw Error("Выберите непустой файл до 8 МБ.");
      const item={id:model.id,title:model.title,city:model.city,project:model.project,body:model.body,erid:model.erid,buttons:model.buttons,request:crypto.randomUUID(),action:mode};
      if(f){
@@ -244,7 +250,7 @@ function render(){
  $("#pset").onchange=ev=>{const k=ev.target.value;if(!k)return;
  model.buttons=sets[k]?sets[k].map(make):structuredClone(cache.sets[+k.slice(5)].buttons);save();draw()};
  $("#psave").onclick=()=>{const name=prompt("Название набора");if(name?.trim()){cache.sets.push({name:name.trim(),buttons:structuredClone(model.buttons)});persist();render()}};
- $("#padd").onclick=()=>{if(model.buttons.length>=10)return info("В этом редакторе до 10 кнопок.");model.buttons.push(make("link"));save();draw(model.buttons.length-1)};
+ $("#padd").onclick=()=>{if(model.buttons.length>=10)return info("В этом редакторе до 10 кнопок.");model.buttons.push(make("client"));save();draw(model.buttons.length-1)};
  root.querySelectorAll("[data-wrap]").forEach(btn=>btn.onclick=()=>{
  const a=$("#pbody"),k=btn.dataset.wrap,part=a.value.slice(a.selectionStart,a.selectionEnd)||"текст";
  const insert=k==="emoji"?"🏠":"<"+k+">"+part+"</"+k+">";
@@ -268,7 +274,7 @@ function paintMedia(f){
 function draw(open=-1){
  $("#prows").innerHTML=model.buttons.map((x,i)=>`<details class="prow" ${open===i?"open":""}><summary>${e(x.text||"Кнопка "+(i+1))}</summary><div class="ptop"><b>Порядок</b><div>${["↑","↓","Удалить"].map((t,j)=>'<button data-move="'+j+'" '+((j===0&&!i)||(j===1&&i===model.buttons.length-1)?"disabled":"")+'>'+t+'</button>').join(" ")}</div></div>
  <div class="pgrid"><label>Действие<select data-k="key">${Object.entries(labels).map(([k,v])=>option(k,v,x.key)).join("")}</select></label><label>Подпись<input data-k="text" maxlength="60" value="${e(x.text)}"></label></div>
- ${auto(x.key)?"":'<label>Ссылка HTTPS<input data-k="url" placeholder="https://" value="'+e(x.url)+'"></label>'}</details>`).join("");
+ ${auto(x.key)?'<small>Откроется форма MAX. Лид появится после отправки. Город и ЖК укажите в дополнительных настройках.</small>':'<label>Ссылка HTTPS<input data-k="url" placeholder="https://" value="'+e(x.url)+'"></label>'}</details>`).join("");
  root.querySelectorAll(".prow").forEach((row,i)=>{
  const x=model.buttons[i];
  row.querySelectorAll("[data-k]").forEach(c=>c.oninput=()=>{const k=c.dataset.k;if(k==="key"){if(x.text===labels[x.key])x.text=labels[c.value];x.url=""}x[k]=c.value;save();if(k==="key")draw(i);else {row.querySelector("summary").textContent=x.text||"Без подписи";preview()}});
