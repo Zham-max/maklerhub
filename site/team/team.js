@@ -19,7 +19,7 @@
     menu: "M3 5h18M3 12h18M3 19h18",
     cal: "M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2",
     chat: "M5 17l-2 4 6-2h7a6 6 0 0 0 6-6v-3a6 6 0 0 0-6-6H9a6 6 0 0 0-6 6v3q0 3 2 4M8 10h9m-9 4h5",
-    meet: "M5 3h15v18H5z M3 7h4m-4 5h4m-4 5h4M11 8h5m-5 4h4",
+    posts: "M3 4h18v16H3z M7 9h10M7 14h6", leads: "M4 4h16v5l-6 6v5h-4v-5L4 9z", meet: "M5 3h15v18H5z M3 7h4m-4 5h4m-4 5h4M11 8h5m-5 4h4",
     plan: "M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 9-9m-4 0v4h4",
     str: "M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4m-6 4v-4h12v4",
     kb: "M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14",
@@ -88,7 +88,7 @@
         team: "Команда",
         chat: "Общий чат",
         cal: "Календарь",
-        meet: "Блокнот",
+        posts: "Публикации MAX", leads: "Лиды", meet: "Блокнот",
         str: "Структуры",
         kb: "База знаний",
         plan: "Общий план",
@@ -1347,6 +1347,7 @@
         }
         const before = JSON.stringify(sh());
         apply(j.data);
+        window.dispatchEvent(new Event("mh-team-ready"));
         if (JSON.stringify(sh()) !== before) rerender();
         if (JSON.stringify(baseOf(sh(), false)) !== JSON.stringify(S.base)) {
           dirty = 1;
@@ -2420,7 +2421,7 @@
   // Навигация
   function renderAll() {
     drawTeam();
-    if (V === "cal") renderCal();
+    if(V==="posts"){if(!$("posts").firstChild)postView()} else if (V === "leads") leadView(); else if (V === "cal") renderCal();
     else if (V === "kb") renderKb();
     else if (V === "meet") renderMeet();
     else if (V === "chat") renderChat();
@@ -2428,7 +2429,7 @@
     else if (V === "str" || V === "plan") {
     } else renderEmp();
   }
-  const sections = ["team", "cal", "meet", "chat", "str", "plan", "kb"];
+  const sections = ["posts","leads","team", "cal", "meet", "chat", "str", "plan", "kb"];
   function show(v) {
     V = v;
     const key = sections.includes(v) ? v : "emp";
@@ -4445,6 +4446,22 @@
     if (b.dataset.do) act(b.dataset.do, b.dataset.key, b).catch(problem);
   });
 
+  // Запросы MAX идут через тот же Apps Script, без ключа общей базы TEAM.
+  async function maxCall(method, ...args) {
+    if (!API) throw Error("Для MAX откройте maklerhub.ru/team/");
+    const endpoint = new URL(API);
+    endpoint.search = "?mh35=self&mh43=1";
+    const response = await jf(endpoint.href, {
+      method: "POST", headers: {"Content-Type":"text/plain"},
+      body: JSON.stringify({method,args}), credentials:"omit",referrerPolicy:"no-referrer"
+    }, 90000);
+    if (!response || response.version !== 43) throw Error("Обновите обработчик MAX в Apps Script.");
+    if (response.error) throw Error(response.error);
+    return response.result;
+  }
+  const options = {state:()=>S,uid,sv,esc,nm,show,maxCall,ready:()=>!API || R>0};
+  const leadView = window.mountLeads(options);
+  const postView = window.mountPosts(options);
   show(E.some((e) => e[0] === chMe()) ? chMe() : E[0][0]);
   startExtras();
 })();
