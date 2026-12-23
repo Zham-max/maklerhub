@@ -24,11 +24,7 @@ body.forumPage{margin:0;padding:0;background:#fff;overflow:hidden;color:#191b26;
 .forumPage main>header{display:none}
 .forumPage .mhforum{--teal:#025f6b;position:fixed;inset:0 0 auto;display:flex;flex-direction:column;max-width:none;height:100dvh;background:#fff;box-shadow:none;border-radius:0;padding:0;overflow:hidden}
 .forumPage .forumTop{position:relative;display:flex;align-items:center;justify-content:center;background:#fff;color:#014c56;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;gap:16px;border-bottom:1px solid #e6e5dd;flex:none}
-.forumPage .forumTop img{width:104px;height:auto;object-fit:contain}
-.forumPage .forumTop h2{margin:0;padding:4px 0 4px 16px;border-left:2px solid #da9858;font-size:18px;font-weight:650;letter-spacing:-.4px}
-.forumPage .forumTest{font-size:11px;color:#8b521c}
-.forumPage .forumList>.mfmore{display:block;margin:8px auto}
-@media(max-width:350px){.forumPage .forumTop{gap:9px;padding-inline:8px}.forumPage .forumTop img{width:80px}.forumPage .forumTop h2{padding-left:9px;font-size:16px}}
+.forumPage .forumTop h2{margin:0;line-height:24px;text-align:center;font-size:18px;font-weight:650;letter-spacing:-.3px}
 .forumPage .forumList{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 max(16px,calc((100% - 680px)/2));scrollbar-width:thin}
 .forumPage .mfempty{margin:54px auto 0;color:#8b96ac;opacity:1;font-size:14px;line-height:20px;text-align:center}
 .forumPage .mfitem{border-color:#eef0f6}

@@ -5,18 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <title>Заявка · Маклер.Хаб</title>
-<link rel="stylesheet" href="form.css?v=48">
+<link rel="stylesheet" href="form.css?v=49">
+<link rel="stylesheet" href="discussion.css?v=49">
+<script defer src="discussion.js?v=49"></script>
 <script defer src="https://st.max.ru/js/max-web-app.js"></script>
 <link rel="preconnect" href="https://script.google.com">
-<script defer src="form.js?v=48"></script>
+<script defer src="form.js?v=49"></script>
 </head>
 <body>
 <main>
+<script>
+try{
+ const raw=new URLSearchParams(location.hash.slice(1)).get("WebAppData");
+ if(new URLSearchParams(raw||"").get("start_param")?.endsWith("_comments"))document.body.classList.add("forumPage")
+}catch{}
+</script>
+<section id="shell" class="mhforum" hidden><div class="forumTop"><h2>Комментарии</h2></div><div class="forumList"></div><form><textarea disabled rows="1" placeholder="Написать комментарий…"></textarea><button type="submit" disabled>→</button></form></section>
 <header><img src="/img/logo.png" width="360" height="133" alt="Маклер.Хаб" fetchpriority="high"></header>
-<section id="state" role="status"><h1 id="title">Загружаем…</h1><p id="notice">Проверяем данные публикации в MAX.</p><a id="channel" href="https://max.ru/id300020791_biz" hidden>Перейти в канал Маклер.Хаб →</a><button hidden id="retry">Повторить</button></section>
-<form hidden id="lead">
-<div id="demo" hidden>Личная проверка · заявка не попадёт в TEAM</div>
-<h1 id="kind"></h1>
+<section hidden id="state" role="status"><h1 id="title"></h1><p id="notice"></p><a id="channel" href="https://max.ru/id300020791_biz" hidden>Перейти в канал Маклер.Хаб →</a><button hidden id="retry">Повторить</button></section>
+<form id="lead">
+<h1 id="kind">Заявка</h1>
 <p id="location"></p>
 <label for="name">Ваше имя</label>
 <input id="name" autocomplete="name" placeholder="Как к вам обращаться?" required maxlength="100">
@@ -24,11 +32,14 @@
 <div class="phone"><input id="phone" type="tel" autocomplete="tel" inputmode="tel" required maxlength="24" placeholder="+7 900 000-00-00"><button type="button" id="contact" hidden>Из MAX</button></div>
 <label for="agency">Агентство <span>необязательно</span></label>
 <input id="agency" maxlength="100" placeholder="Название агентства" autocomplete="organization">
-<label for="note">Комментарий <span>необязательно</span></label>
-<textarea id="note" maxlength="600" rows="3" placeholder="Что ищете? Не указывайте данные клиента."></textarea>
+<div class="choices">
+<fieldset><legend>Первоначальный взнос</legend><div><button type="button" aria-pressed="false">С ПВ</button><button type="button" aria-pressed="false">Без ПВ</button></div></fieldset>
+<fieldset><legend>Ипотека</legend><div><button type="button" aria-pressed="false">Одобрена</button><button type="button" aria-pressed="false">Не одобрена</button></div></fieldset>
+<fieldset><legend>Цель покупки</legend><div><button type="button" aria-pressed="false">Для проживания</button><button type="button" aria-pressed="false">Для инвестиций</button></div></fieldset>
+</div>
 <label class="agree"><input id="consent" type="checkbox" required><span>Соглашаюсь на <a href="/privacy.html" target="_blank" rel="noopener noreferrer">обработку персональных данных</a></span></label>
 <div id="error" role="alert"></div>
-<button id="send" type="submit">Отправить заявку</button>
+<button id="send" type="submit" disabled>Отправить</button>
 </form>
 </main>
 </body>

@@ -2,16 +2,21 @@
 "use strict";
 const $=id=>document.getElementById(id),app=window.WebApp;
 const endpoint="https://script.google.com/macros/s/AKfycbwPZ63b8VVdmyiZOElytRnPbXFL4ycveNDJwBJKHp0BiWi5T-nv0MUMvmPfzCy0Y1kK/exec?mh35=self&mh44=1";
-let trial=false,forumAssets;
-function loadForum(){
- if(!forumAssets){
-   const css=document.createElement("link");css.rel="stylesheet";css.href="discussion.css?v=48";
-   document.head.append(css);
-   forumAssets=import("./discussion.js?v=48").catch(()=>{forumAssets=null;throw Error("Не удалось загрузить обсуждение. Повторите попытку.")});
+const choices=[...document.querySelectorAll(".choices fieldset")];
+for(const group of choices)for(const button of group.querySelectorAll("button")){
+ button.onclick=()=>{
+  const selected=button.getAttribute("aria-pressed")!=="true";
+  for(const other of group.querySelectorAll("button"))other.setAttribute("aria-pressed",String(other===button&&selected))
  }
- return forumAssets;
+}
+function answers(){
+ return choices.map(g=>{
+   const selected=g.querySelector('[aria-pressed="true"]');
+   return selected?g.querySelector("legend").textContent+" — "+selected.textContent:"";
+ }).filter(Boolean).join(" · ")
 }
 function status(title,notice,retry=false){
+ document.body.classList.remove("forumPage");
  $("channel").hidden=!(title==="Откройте пост в MAX"||notice.includes("кнопкой под публикацией"));
  $("lead").hidden=true;$("state").hidden=false;
  $("title").textContent=title;$("notice").textContent=notice;$("retry").hidden=!retry;
@@ -30,26 +35,30 @@ async function call(op,fields={}){
 async function open(){
  if(!app?.initData)return status("Откройте пост в MAX","Выберите кнопку под публикацией Маклер.Хаб. Так мы узнаем, по какому объекту вы обращаетесь.");
  const discussion=String(app.initDataUnsafe?.start_param||new URLSearchParams(app.initData).get("start_param")).endsWith("_comments");
- if(discussion)loadForum().catch(()=>{});
- status(discussion?"Комментарии":"Заявка","Загружаем…");
+ document.body.classList.toggle("forumPage",discussion);
+ $("state").hidden=true;$("lead").hidden=discussion;
+ if(!discussion){
+   $("contact").hidden=typeof app.requestContact!=="function";
+   const user=app.initDataUnsafe?.user;
+   if(!$("name").value&&user)$("name").value=[user.first_name,user.last_name].filter(Boolean).join(" ");
+ }
  try{
   const data=await call("open");
   if(data.discussion){
-    await loadForum();
+    document.body.classList.add("forumPage");
     $("state").hidden=true;
     document.title="Комментарии · Маклер.Хаб";
     const root=document.createElement("section");document.querySelector("main").append(root);
-    window.mhDiscussion.open(root,data,call);return;
+    window.mhDiscussion.open(root,data,call);$("shell").remove();return;
   }
   if(data.duplicate)return status("Заявка уже принята","Повторно заполнять форму не нужно.");
-  trial=data.test;
-  $("demo").hidden=!trial;
+  document.body.classList.remove("forumPage");
   $("kind").textContent=data.kind;
   $("location").textContent=[data.city,data.project].filter(Boolean).join(" · ");
-  $("name").value=data.name||"";
+  if(!$("name").value)$("name").value=data.name||"";
   $("contact").hidden=typeof app.requestContact!=="function";
   $("state").hidden=true;$("lead").hidden=false;
-  $("send").textContent=trial?"Проверить форму":"Отправить заявку";
+  $("send").disabled=false;
  }catch(err){status("Форма недоступна",err.message,true)}
 }
 $("retry").onclick=open;
@@ -65,14 +74,14 @@ $("lead").onsubmit=async ev=>{
  if($("send").disabled)return;
  const name=$("name").value.trim(),phone=normalize($("phone").value);
  if(!name||!/^\+7\d{10}$/.test(phone)){$("error").textContent="Укажите имя и номер из 11 цифр с кодом +7.";$(!name?"name":"phone").focus();return}
- $("error").textContent="";$("send").disabled=true;$("send").textContent=trial?"Проверяем…":"Отправляем…";
+ $("error").textContent="";$("send").disabled=true;$("send").textContent="Отправляем…";
  try{
-  const r=await call("submit",{name,phone,agency:$("agency").value.trim(),note:$("note").value.trim(),consent:$("consent").checked});
+  const r=await call("submit",{name,phone,agency:$("agency").value.trim(),note:answers(),consent:$("consent").checked});
   $("lead").reset();
   status(r.test?"Проверка пройдена":r.duplicate?"Заявка уже принята":"Заявка принята!",r.test?"Тестовые данные не сохранены. Уведомлений нет.":"Спасибо! Специалист Маклер.Хаб свяжется с вами.");
   window.scrollTo(0,0);
  }catch(err){$("error").textContent=err.message}
- finally{$("send").disabled=false;$("send").textContent=trial?"Проверить форму":"Отправить заявку"}
+ finally{$("send").disabled=false;$("send").textContent="Отправить"}
 };
 app?.ready?.();open();
 })();

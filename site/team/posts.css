@@ -60,3 +60,35 @@
 #posts .albumTile div{display:flex;gap:3px;padding:4px}
 #posts #pattached .albumTile button{flex:1;min-width:0;min-height:34px;padding:3px;font-size:17px}
 #posts .albumTile button:disabled{opacity:.35}
+
+/* Публикации MAX */
+#posts .ped>.ptop{display:flex;flex-wrap:wrap;gap:12px}
+#posts .ped>.ptop .ptabs{max-width:100%;overflow:auto;min-width:0}
+#posts [data-tab49]{white-space:nowrap;flex-shrink:0}
+#posts #pdrafts{display:grid;gap:10px;color:var(--muted)}
+#posts .pditem{display:grid;gap:6px;min-width:0;text-align:left;overflow-wrap:anywhere;white-space:normal;color:var(--ink);padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+#posts #pdrafts>button:hover{border-color:var(--lake)}
+#posts #notice49:not(:empty){display:block;color:var(--lake);margin:10px 0}
+body:has(#editor49[open]){overflow:hidden}
+#posts #editor49{box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;width:min(610px,calc(100vw - 20px));max-width:none;max-height:94dvh;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:auto;overscroll-behavior:contain;scroll-padding:76px 0 110px}
+#posts #editor49::backdrop{background:#07121eb0}
+#posts .editorTitle,#posts .editorBottom{position:sticky;z-index:3;background:var(--surface);padding:12px 20px}
+#posts .editorTitle{top:0;display:flex;align-items:center;justify-content:space-between;font-size:19px;border-bottom:1px solid var(--line)}
+#posts .editorTitle button{width:36px;font-size:20px;padding:4px}
+#posts #pform{border:0;border-radius:0;padding:16px 20px}
+#posts .editorBottom{bottom:0;border-top:1px solid var(--line);padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#posts .editorBottom .pactions{display:flex;gap:8px;justify-content:flex-end;margin:0}
+#posts .editorBottom button{width:auto;white-space:normal}
+#posts .editorBottom #pmsg:not(:empty){display:block;margin:0 0 9px;overflow-wrap:anywhere}
+#posts .editorBottom #pmsg:empty{display:none}
+#posts #pview{box-sizing:border-box;width:100%;max-height:none;overflow:visible;margin:16px 0 0;display:grid;gap:10px;overflow-wrap:anywhere}
+#posts #pview .pchat{min-width:0}
+#posts #pself{width:100%;color:var(--lake);background:var(--tint)}
+#posts #keep49{font-size:13px;color:var(--muted);line-height:1.6}
+@media(max-width:540px){
+ #posts .ped>.ptop .ptabs{width:100%;display:grid;grid-template-columns:repeat(3,auto)}
+ #posts .ped>.ptop .ptabs button{padding:9px 3px;font-size:clamp(10px,2.85vw,13px)}
+ #posts #pform,#posts .editorTitle,#posts .editorBottom{padding-inline:12px}
+ #posts #ppublish{flex:1}
+ #posts #editor49 .ptop{flex-wrap:wrap}
+}

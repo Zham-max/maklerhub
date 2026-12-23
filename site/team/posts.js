@@ -17,10 +17,11 @@ function persist(){
  try{localStorage.setItem(storeKey,JSON.stringify(cache));return true}catch{alert("Не удалось сохранить. Проверьте место в браузере.");return false}
 }
 function save(){
+ if(editing)return true;
  const i=cache.drafts.findIndex(x=>x.id===model.id);
  if(i<0)cache.drafts.unshift(model);else cache.drafts[i]=model;
  if(!persist())return false;
- if($("#plist"))$("#plist").textContent="Черновики · "+cache.drafts.length; if($("#pmsg"))$("#pmsg").textContent="Сохранено в браузере";
+  if($("#pmsg"))$("#pmsg").textContent="";
  return true
 }
 function media(mode,value){
@@ -34,7 +35,7 @@ function media(mode,value){
  tx.oncomplete=()=>{db.close();ok(r.result)};tx.onabort=()=>fail(tx.error)}
  })
 }
-function info(txt){$("#pmsg").textContent=txt;if($("#pview").open)$("#pnote").textContent=txt}
+function info(txt){$("#pmsg").textContent=txt}
 const option=(v,t,c)=>'<option value="'+e(v)+'" '+(v===c?'selected':'')+'>'+e(t)+'</option>';
 function field(k,t,extra=""){return '<label>'+t+'<input data-field="'+k+'" value="'+e(model[k])+'" '+extra+'></label>'}
 // Личная проверка. В запросе нет идентификатора получателя или токена MAX.
@@ -62,9 +63,9 @@ function mountSelf35(){
    mode=action;
    if(pendingMedia){info("Дождитесь сохранения файла.");return}
    if(album.length>limit())return info("Для кнопок оставьте до 11 фотографий.");
-   if(!model.body.trim()&&!album.length){info("Добавьте текст или вложение.");$("#pbody").focus();return}
+   if(!model.body.trim()&&!album.length&&!editing?.media){info("Добавьте текст или вложение.");$("#pbody").focus();return}
    if(model.body.length+(model.erid?7+model.erid.length:0)>4000){info("Сократите текст до 4000 символов с учётом ERID.");return}
-   if(model.date&&mode==="channel"){info("Публикация по расписанию пока недоступна. Выберите «Сейчас».");return}
+   if(laterMode&&mode==="channel"&&(!model.date||!(Date.parse(model.date+":00+08:00")>=Date.now()+60000)))return info("Укажите время минимум на минуту вперёд.");
    for(const b of model.buttons){
      if(!b.text.trim()){info("Укажите подпись каждой кнопки.");return}
      if(!auto(b.key)){
@@ -106,17 +107,21 @@ function mountSelf35(){
  function updatePublishControls(){
    const channel=mode==="channel";
    $("#pselfForget").hidden=true;
-   btn.textContent=channel?"Опубликовать":"Отправить себе";
+   btn.textContent=channel?label49():"Отправить себе";
+   if(channel){
+     $("#pselfHeading").textContent=editing?"Обновить пост в MAX":laterMode?"Запланировать публикацию":"Опубликовать в MAX";
+     $("#pselfRecipient").textContent="Канал «Маклер.Хаб»"+(laterMode?" · "+model.date.replace("T"," ")+" · Иркутск":"");
+   }
  }
  function sendHosted(payload,checking){
    status.textContent=checking?"Проверяем результат…":mode==="channel"?"Публикуем в MAX…":"Отправляем в MAX…";
-   maxCall("publish",payload.secret,JSON.stringify(payload.item),checking===true).then(result=>{
+   maxCall((payload.item.schedule||payload.item.editRun)?"write49":"publish",payload.secret,JSON.stringify(payload.item),checking===true).then(result=>{
      if(!dialog.isConnected)return;
      if(!result||result.request!==payload.item.request){
        finish("Ответ сервера не подтверждён. Проверьте MAX.");return;
      }
      finish(String(result.message||""));
-     if(result.state==="ok"){clearPending();info(checking?"MAX принял предыдущее сообщение. Повторно не отправляли.":result.message);dialog.close()}
+     if(result.state==="ok"){clearPending();info(checking?"MAX принял предыдущее сообщение. Повторно не отправляли.":result.message);dialog.close();if(mode==="channel"){completed49(payload.item,result.message);return}}
      else if(checking&&["unknown","not_found"].includes(result.state)){
        clearPending();status.textContent="Доставка не подтверждена. Проверьте чат MAX перед повторной отправкой.";
      }
@@ -151,6 +156,9 @@ function mountSelf35(){
        supported=required;
      }
      const item={id:model.id,title:model.title,city:model.city,project:model.project,body:model.body,erid:model.erid,buttons:model.buttons,request:crypto.randomUUID(),action:mode};
+     item.developer=model.developer;
+     if(mode==="channel"&&laterMode)item.schedule=Date.parse(model.date+":00+08:00");
+     if(editing){item.editRun=editing.run;item.rev49=editing.rev;item.keepMedia=!!editing.media&&!files.length}
      const uploads=[];
      for(const f of files){
        const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=()=>reject(Error("Не удалось прочесть файл."));r.readAsDataURL(f)});
@@ -164,27 +172,103 @@ function mountSelf35(){
  }
 }
 let supported=0,pendingMedia=false;
-function render(){
+let currentTab="draft",historyVersion=0,editing=null,laterMode=false;
+const secret49=()=>sessionStorage.getItem("mh41_pair")||"";
+const date49=at=>new Date(at).toLocaleString("ru-RU",{timeZone:"Asia/Irkutsk",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+const label49=()=>editing?"Сохранить и обновить в канале":laterMode?"Запланировать":"Опубликовать";
+function open49(draft,entry=null){
+ editing=entry;model=structuredClone(draft);
+ render(true);$("#editor49").showModal();$("#editor49").scrollTop=0;
+}
+async function tab49(tab){
+ currentTab=tab;
+ const n=++historyVersion,box=$("#pdrafts"),code=secret49();
+ for(const b of root.querySelectorAll("[data-tab49]"))b.setAttribute("aria-pressed",String(b.dataset.tab49===tab));
+ const empty=t=>{box.textContent=t};
+ box.replaceChildren();
+ function row(title,details,handler){
+  const b=document.createElement(handler?"button":"div");b.className="pditem";
+  b.append(document.createTextNode(title||"Без названия"));
+  const small=document.createElement("small");small.textContent=details;b.append(small);
+  if(handler)b.onclick=handler;
+  box.append(b);return b
+ }
+ if(tab==="draft"){
+  const list=cache.drafts.filter(x=>!x.sent49&&!x.plan49);
+  if(!list.length)empty("Здесь появятся сохранённые черновики.");
+  for(const x of list)row(x.title||x.body.slice(0,70),[x.project,x.city,x.date?.replace("T"," "),x.buttons.length+" кнопок"].filter(Boolean).join(" · "),()=>open49(x));
+  return
+ }
+ if(!code){empty("Подключите MAX в дополнительных настройках нового поста.");return}
+ empty("Получаем публикации…");
+ try{
+  const result=await maxCall("history",code);
+  if(n!==historyVersion||!box.isConnected||code!==secret49())return;
+  box.replaceChildren();
+  if(tab==="plan"){
+   if(!result.jobs.length)empty("Запланированных постов нет.");
+   for(const job of result.jobs.sort((a,b)=>a.at-b.at)){
+    const state={waiting:"Запланировано",sending:"Отправляется",failed:"Ошибка",unknown:"Проверьте канал"}[job.state];
+    row(job.title,[date49(job.at)+" · Иркутск",state,job.error].filter(Boolean).join(" · "));
+    if(["waiting","failed"].includes(job.state)){
+     const cancel=document.createElement("button");
+     cancel.textContent=job.state==="failed"?"Снять с очереди":"Отменить публикацию";
+     cancel.onclick=async()=>{
+      if(!confirm("Снять этот пост с очереди?"))return;
+      cancel.disabled=true;
+      try{
+       const r=await maxCall("cancel",code,job.id);
+       if(!r.ok)throw Error();
+       const draft=cache.drafts.find(x=>x.id===job.id);
+       if(draft){delete draft.plan49;persist()}
+       tab49("plan")
+      }catch{cancel.disabled=false;cancel.textContent="Не удалось отменить. Обновите список."}
+     };box.append(cancel)
+    }
+   }
+  }else{
+   if(!result.published.length)empty("В истории TEAM пока нет публикаций.");
+   for(const entry of result.published.sort((a,b)=>b.at-a.at)){
+    const tag=entry.editable?"Редактировать":entry.editor?"Срок редактирования истёк":"Архив";
+    row(entry.editor?.title||entry.editor?.body.slice(0,64)||entry.title,date49(entry.at)+" · "+tag,entry.editable?()=>open49({...fresh(),...entry.editor},entry):null)
+   }
+  }
+ }catch{if(n===historyVersion)empty("История недоступна. Обновите Apps Script до 4.9 и проверьте подключение MAX.")}
+}
+function completed49(item,message){
+ const draft=cache.drafts.find(x=>x.id===item.id);
+ if(draft){
+  if(item.schedule)draft.plan49=true;
+  else{draft.sent49=true;delete draft.plan49}
+  persist()
+ }
+ currentTab=item.schedule?"plan":"published";$("#editor49").close();$("#notice49").textContent=message;
+}
+
+function render(visible=false){
  revision++;
  root.innerHTML=`<div class="ped">
-<div class="ptop"><div class="ptabs"><button id="pedit" aria-pressed="true">Редактор</button><button id="plist" aria-pressed="false">Черновики · ${cache.drafts.length}</button></div><button id="pnew">＋ Новый пост</button></div>
-<div id="pdrafts" class="pcard" hidden></div>
+<div class="ptop"><div class="ptabs"><button data-tab49="draft">Черновики</button><button data-tab49="plan">Запланированные</button><button data-tab49="published">Опубликованные</button></div><button id="pnew">＋ Новый пост</button></div>
+<small id="notice49" role="status"></small><div id="pdrafts" class="pcard"></div>
+<dialog id="editor49"><div class="editorTitle"><b>${editing?"Редактировать пост":"Создать пост"}</b><button id="exit49" aria-label="Закрыть">×</button></div>
 <div class="pcard" id="pform">
+${field("title","Название для команды",'maxlength="90" placeholder="В канал не попадёт"')}
  <div class="ptop"><b>Текст публикации</b><div><button data-wrap="b"><b>Ж</b></button> <button data-wrap="i"><i>К</i></button> <button data-wrap="emoji">🏠</button></div></div> <textarea id="pbody" data-field="body" aria-label="Текст публикации" maxlength="4000" rows="5" placeholder="Введите текст публикации…">${e(model.body)}</textarea>
 <div class="ptop"><div class="pattach"><button data-accept="image/jpeg,image/png,image/webp">Фото</button><button data-accept="video/mp4">Видео</button><button data-accept="application/pdf">Файл</button></div><small id="pcounter"></small></div>
 <input hidden id="pfile" type="file"><div id="pattached"></div>
 <div class="punit"><div class="ptop"><b>Кнопки</b><button id="padd">＋ Добавить кнопку</button></div><div id="prows"></div></div>
-<div class="punit"><div class="ptop"><b>Время публикации</b><div class="ptabs"><button id="pnow">Сейчас</button><button id="plater">Запланировать</button></div></div>
-<div id="pdate">${field("date","Дата и время · Иркутск (UTC+8)",'type="datetime-local"')}<small>Дата сохранится в черновике. Автоотправка отключена.</small></div></div>
+<div class="punit" ${editing?"hidden":""}><div class="ptop"><b>Время публикации</b><div class="ptabs"><button id="pnow">Сейчас</button><button id="plater">Запланировать</button></div></div>
+<div id="pdate">${field("date","Дата и время · Иркутск (UTC+8)",'type="datetime-local"')}<small>Отправка по времени Иркутска после подтверждения.</small></div></div>
+${field("erid","Маркировка рекламы (ERID)",'maxlength="100" placeholder="Если требуется"')}
 <details class="punit" id="pextra"><summary>Дополнительные настройки</summary>
-<div class="pgrid">${field("title","Название для команды",'maxlength="90"')}${field("erid","ERID",'maxlength="100"')}</div>
+
  <div class="pgrid"><label>Город объекта<select data-field="city">${["","Иркутск","Улан-Удэ","Владивосток"].map(x=>option(x,x||"Без привязки",model.city)).join("")}</select></label>${field("project","Жилой комплекс",'maxlength="80" list="mhprojects" placeholder="Название ЖК"')}</div> <datalist id="mhprojects">${[...new Set(["Фамилия","Весна","Смартаменты на Карла Маркса",...cache.drafts.map(x=>x.project)])].filter(Boolean).map(x=>option(x,x,"")).join("")}</datalist> ${field("developer","Застройщик",'maxlength="90" list="mhdev"')}<datalist id="mhdev">${[...new Set(cache.drafts.map(x=>x.developer))].filter(Boolean).map(x=>option(x,x,"")).join("")}</datalist><div class="ptop"><select id="pset" aria-label="Шаблон кнопок"><option value="">Выбрать набор</option>${Object.keys(sets).map(k=>option(k,k)).join("")}${cache.sets.map((s,i)=>option("saved"+i,s.name)).join("")}</select><button id="psave">Сохранить набор</button></div>
 <label>Код подключения MAX<input type="password" id="maxCode" autocomplete="off" placeholder="mh35_pair"></label>
 <button id="maxConnect">Подключить MAX</button> <button id="maxForget">Отключить MAX</button><small role="status" id="maxInfo"></small>
 <button id="pboard">Открыть лиды →</button></details>
-<div class="pactions"><button id="ppreview" hidden style="display:none">Предпросмотр</button><button id="pkeep" hidden style="display:none">Сохранить</button><button id="pself" class="pmain">Отправить себе в MAX</button><button id="ppublish">Опубликовать</button></div>
-<div class="pfoot"><small id="pmsg" role="status"></small></div>
-</div>
+<div id="pview"><b>Предпросмотр MAX</b><div class="pchat"><div class="pbubble"><b>Маклер.Хаб</b><div id="pmedia"></div><div id="ptext"></div></div><div id="pkeys"></div></div>
+<button id="pself">Отправить себе</button></div></div>
+<footer class="editorBottom"><small id="pmsg" role="status"></small><div class="pactions"><button id="dismiss49">Отмена</button><button id="ppublish" class="pmain">Опубликовать</button></div></footer></dialog>
 <dialog class="pcard" id="pselfDialog"><h3 id="pselfHeading">Отправить себе в MAX</h3>
 <p id="pselfRecipient"></p>
 <p id="pselfSummary"></p>
@@ -193,27 +277,19 @@ function render(){
 <small>Код действует в этой вкладке до её закрытия.</small>
 <button id="pselfForget">Забыть подключение</button></details>
 <p role="status" id="pselfStatus"></p>
-<div class="pactions"><button id="pselfCancel">Отмена</button><button id="pselfGo" class="pmain">Отправить себе</button></div></dialog><dialog id="pview" class="pcard"><div class="ptop"><b>Предпросмотр MAX</b><button id="pclose" aria-label="Закрыть">×</button></div>
- <div class="pchat"><div class="pbubble"><b>Маклер.Хаб</b><div id="pmedia"></div><div id="ptext"></div></div><div id="pkeys"></div></div> <p class="phelp">Проверяйте кнопки в личном сообщении MAX.</p><small id="pnote" role="status"></small><button id="pgoto">Открыть лиды →</button></dialog></div>`;
+<div class="pactions"><button id="pselfCancel">Отмена</button><button id="pselfGo" class="pmain">Отправить себе</button></div></dialog></div>`;
  mountSelf35();
- function tab(list){
- $("#pform").hidden=list;$("#pdrafts").hidden=!list;
- $("#pedit").setAttribute("aria-pressed",!list);$("#plist").setAttribute("aria-pressed",list);
- if(list){
- $("#pdrafts").innerHTML=cache.drafts.map(x=>'<button class="pditem">'+e(x.title||x.body.slice(0,65)||"Без названия")+'<small>'+e([x.city,x.project,x.date?.replace("T"," "),x.buttons.length+" кнопок"].filter(Boolean).join(" · "))+'</small></button>').join("")||"Здесь появятся сохранённые посты.";
- root.querySelectorAll(".pditem").forEach((b,i)=>b.onclick=()=>{model=cache.drafts[i];render()})
- }}
- $("#plist").onclick=()=>tab(true);$("#pedit").onclick=()=>tab(false);
+ for(const tab of root.querySelectorAll("[data-tab49]"))tab.onclick=()=>tab49(tab.dataset.tab49);
+ $("#exit49").onclick=$("#dismiss49").onclick=()=>$("#editor49").close();
+ $("#editor49").onclose=()=>{$("#pview").querySelector("video")?.pause();tab49(currentTab)};
+ $("#pnew").onclick=()=>open49(fresh());
  function plan(later){
+ laterMode=later&&!editing;$("#ppublish").textContent=label49();
  $("#pnow").setAttribute("aria-pressed",!later);$("#plater").setAttribute("aria-pressed",later);$("#pdate").hidden=!later;
  }
  plan(!!model.date);
  $("#pnow").onclick=()=>{plan(false);model.date="";$('[data-field="date"]').value="";save()};
  $("#plater").onclick=()=>{plan(true);$('[data-field="date"]').focus()};
- $("#ppreview").onclick=()=>{preview();$("#pnote").textContent="";$("#pview").showModal()};
- $("#pclose").onclick=()=>$("#pview").close();
- $("#pgoto").onclick=()=>{$("#pview").close();show("leads")};
- $("#pview").onclose=()=>$("#pview").querySelector("video")?.pause();
  root.querySelectorAll("[data-accept]").forEach(b=>b.onclick=()=>{const f=$("#pfile");f.multiple=b.dataset.accept.startsWith("image");f.accept=b.dataset.accept;f.value="";f.click()});
  $("#maxConnect").onclick=async()=>{
    const secret=$("#maxCode").value.trim(), msg=$("#maxInfo");
@@ -229,15 +305,13 @@ function render(){
  };
  $("#maxForget").onclick=()=>{$("#pselfForget").click();$("#maxCode").value="";$("#maxInfo").textContent="MAX отключён."};
 
- $("#pnew").onclick=()=>{model=fresh();render();root.scrollIntoView()};
  root.querySelectorAll("[data-field]").forEach(ctrl=>ctrl.oninput=()=>{
  model[ctrl.dataset.field]=ctrl.value;save();preview();
  });
- $("#pkeep").onclick=()=>{if(save()){render();info("Черновик сохранён")}};
- $("#pboard").onclick=()=>show("leads");
+ $("#pboard").onclick=()=>{$("#editor49").close();show("leads")};
  $("#pset").onchange=ev=>{const k=ev.target.value;if(!k)return;
  model.buttons=sets[k]?sets[k].map(make):structuredClone(cache.sets[+k.slice(5)].buttons);save();draw()};
- $("#psave").onclick=()=>{const name=prompt("Название набора");if(name?.trim()){cache.sets.push({name:name.trim(),buttons:structuredClone(model.buttons)});persist();render()}};
+ $("#psave").onclick=()=>{const name=prompt("Название набора");if(name?.trim()){cache.sets.push({name:name.trim(),buttons:structuredClone(model.buttons)});persist();$("#pset").add(new Option(name.trim(),"saved"+(cache.sets.length-1)))}};
  $("#padd").onclick=()=>{if(model.buttons.length>=10)return info("В этом редакторе до 10 кнопок.");model.buttons.push(make("client"));save();draw(model.buttons.length-1)};
  root.querySelectorAll("[data-wrap]").forEach(btn=>btn.onclick=()=>{
  const a=$("#pbody"),k=btn.dataset.wrap,part=a.value.slice(a.selectionStart,a.selectionEnd)||"текст";
@@ -248,7 +322,16 @@ function render(){
   const selected=Array.from(ev.target.files);ev.target.value="";
   if(selected.length)storeAlbum([...album,...selected],true)
  };
- draw();const ver=revision;paintMedia([]);pendingMedia=true;
+ draw();const ver=revision;paintMedia([]);if(!visible)return;pendingMedia=true;
+ if(editing){
+  pendingMedia=false;
+  if(editing.media){
+   const keep=document.createElement("div");keep.id="keep49";keep.textContent="Вложения из канала ("+editing.media+"). Добавьте новые файлы для замены. ";
+   const remove=document.createElement("button");remove.textContent="Убрать все вложения";remove.onclick=()=>{editing.media=0;keep.remove()};keep.append(remove);
+   $("#pattached").before(keep);
+  }
+  return
+ }
  media("get").then(f=>{if(revision===ver)paintMedia(f)}).catch(()=>{if(revision===ver)info("Хранилище вложений недоступно.")}).finally(()=>{if(revision===ver)pendingMedia=false})
 }
 const totalBytes=8*1024*1024;
@@ -299,8 +382,8 @@ async function storeAlbum(list,adding=false){
    }
   }
   if(ver!==revision)return;
-  await media(list.length?"put":"delete",list.length===1?list[0]:list);
-  if(ver===revision){paintMedia(list);save()}
+  if(!editing)await media(list.length?"put":"delete",list.length===1?list[0]:list);
+  if(ver===revision){paintMedia(list);if($("#keep49"))$("#keep49").hidden=!!list.length;save()}
  }catch(err){if(ver===revision)info(err instanceof DOMException?"Не удалось обработать файл или сохранить его в браузере.":err.message)}
  finally{if(ver===revision)pendingMedia=false}
 }
@@ -373,5 +456,5 @@ function preview(){
  };$("#pkeys").append(btn)
  })
 }
-return render;
+return ()=>{render();tab49("draft")};
 };
