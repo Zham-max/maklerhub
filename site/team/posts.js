@@ -81,10 +81,10 @@ function mountSelf35(){
    btn.textContent=mode==="self"?"Отправить себе":"Опубликовать";
    $("#pselfSummary").textContent=(model.body.slice(0,95)||"Без текста")+(model.body.length>95?"…":"")+" · Кнопок: "+model.buttons.length;
    const connected=!!pin.value;
-   $("#pselfSetup").hidden=mode==="channel"&&connected;
+   $("#pselfSetup").hidden=connected;
    $("#pselfSetup").open=!connected;
 
-   status.textContent=pending?"Есть ранее отправленный запрос. Можно проверить его статус.":"";
+   status.textContent=pending?"Сначала проверим предыдущую отправку.":"";
    updatePublishControls();
    dialog.showModal();
  }
@@ -105,19 +105,8 @@ function mountSelf35(){
  }
  function updatePublishControls(){
    const channel=mode==="channel";
-   $("#pselfCheckInline").hidden=channel;
-
-   $("#pselfReset").hidden=channel;
-   $("#pselfForget").hidden=channel;
-   $("#pselfDeliveryHint").hidden=channel;
+   $("#pselfForget").hidden=true;
    btn.textContent=channel?"Опубликовать":"Отправить себе";
- }
- function statusRequest(){
-   const cfg=settings();
-   if(pending && pending.endpoint===cfg.endpoint){
-     return {...cfg,item:{id:pending.item.id,action:pending.item.action,request:pending.item.request}};
-   }
-   return {...cfg,lookupOnly:true,item:{id:model.id,action:mode,request:crypto.randomUUID()}};
  }
  function sendHosted(payload,checking){
    status.textContent=checking?"Проверяем результат…":mode==="channel"?"Публикуем в MAX…":"Отправляем в MAX…";
@@ -127,7 +116,10 @@ function mountSelf35(){
        finish("Ответ сервера не подтверждён. Проверьте MAX.");return;
      }
      finish(String(result.message||""));
-     if(result.state==="ok"){clearPending();info(result.message);dialog.close()}
+     if(result.state==="ok"){clearPending();info(checking?"MAX принял предыдущее сообщение. Повторно не отправляли.":result.message);dialog.close()}
+     else if(checking&&["unknown","not_found"].includes(result.state)){
+       clearPending();status.textContent="Доставка не подтверждена. Проверьте чат MAX перед повторной отправкой.";
+     }
      else if(result.state==="error"||result.state==="not_found"){clearPending()}
      updatePublishControls();
    }).catch(err=>{
@@ -136,24 +128,15 @@ function mountSelf35(){
      updatePublishControls();
    });
  }
- $("#pselfCheckInline").onclick=()=>{
-   if(busy)return;
-   try{
-     pending=statusRequest();remember();
-     busy=true;btn.disabled=true;$("#pselfCancel").disabled=true;
-     sendHosted(pending,true);
-   }catch(err){finish(err.message)}
- };
- $("#pselfReset").onclick=()=>{
-   if(busy)return;
-   if(confirm("Ты проверил канал или личный чат MAX? Начать новый запрос можно после проверки.")){
-     clearPending();status.textContent="Можно отправить новый запрос. Уже опубликованный черновик защищён от дублей.";updatePublishControls();
-   }
- };
  btn.onclick=async()=>{
    if(busy)return;
-   if(pending&&mode==="self"){
-     status.textContent="Есть неподтверждённый запрос. Нажмите «Проверить статус».";return;
+   if(mode==="self"&&(pending=loadPending())){
+     try{
+       const cfg=settings();
+       busy=true;btn.disabled=true;$("#pselfCancel").disabled=true;
+       sendHosted({...cfg,item:pending.item},true);
+     }catch(err){finish(err.message)}
+     return;
    }
    busy=true;btn.disabled=true;$("#pselfCancel").disabled=true;status.textContent="Подготовка…";
    try{
@@ -209,8 +192,7 @@ function render(){
 <label>Код подключения из свойства mh35_pair<input id="pselfKey" type="password" autocomplete="off" placeholder="mh35_…"></label>
 <small>Код действует в этой вкладке до её закрытия.</small>
 <button id="pselfForget">Забыть подключение</button></details>
-<small id="pselfDeliveryHint">Вложения до 8 МБ суммарно. Результат появится здесь.</small>
-<p role="status" id="pselfStatus"></p><button id="pselfCheckInline">Проверить статус</button><button id="pselfReset">Начать новый запрос после проверки</button>
+<p role="status" id="pselfStatus"></p>
 <div class="pactions"><button id="pselfCancel">Отмена</button><button id="pselfGo" class="pmain">Отправить себе</button></div></dialog><dialog id="pview" class="pcard"><div class="ptop"><b>Предпросмотр MAX</b><button id="pclose" aria-label="Закрыть">×</button></div>
  <div class="pchat"><div class="pbubble"><b>Маклер.Хаб</b><div id="pmedia"></div><div id="ptext"></div></div><div id="pkeys"></div></div> <p class="phelp">Проверяйте кнопки в личном сообщении MAX.</p><small id="pnote" role="status"></small><button id="pgoto">Открыть лиды →</button></dialog></div>`;
  mountSelf35();
