@@ -24,6 +24,12 @@ async function open(){
  status("Открываем форму…","Проверяем данные публикации в MAX.");
  try{
   const data=await call("open");
+  if(data.discussion){
+    $("state").hidden=true;
+    document.title="Комментарии · Маклер.Хаб";
+    const root=document.createElement("section");document.querySelector("main").append(root);
+    window.mhDiscussion.open(root,data,call);return;
+  }
   if(data.duplicate)return status("Заявка уже принята","Повторно заполнять форму не нужно.");
   trial=data.test;
   $("demo").hidden=!trial;

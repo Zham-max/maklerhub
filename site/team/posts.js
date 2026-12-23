@@ -2,7 +2,7 @@ window.mountPosts=function({state,uid,sv,esc:e,show,maxCall}){
 const root=document.getElementById("posts"),$=s=>root.querySelector(s);
 
 const labels={irk:"Есть клиент в Иркутске",uud:"Есть клиент в Улан-Удэ",joint:"Совместная сделка",vvo:"Есть клиент во Владивостоке",bonus:"Программа «Бонус»",client:"Заявка по объекту",link:"Открыть ссылку",redcat:"Перейти в RedCat",manager:"Связаться с менеджером",file:"Открыть презентацию",comments:"Комментарии"};
-const auto=k=>["irk","uud","joint","vvo","bonus","client"].includes(k);
+const auto=k=>["irk","uud","joint","vvo","bonus","client","comments"].includes(k);
 const sets={"Межгород":["irk","uud","joint"],"Иркутск":["irk","joint","file","redcat"],"Бонус":["bonus","manager"]};
 const make=k=>({key:k,text:labels[k],url:""});
 const fresh=()=>({id:crypto.randomUUID().replaceAll("-","").slice(0,16),title:"",body:"",city:"",project:"",developer:"",erid:"",date:"",buttons:[]});
@@ -158,6 +158,10 @@ function mountSelf35(){
    busy=true;btn.disabled=true;$("#pselfCancel").disabled=true;status.textContent="Подготовка…";
    try{
      const cfg=settings();
+     if(model.buttons.some(b=>b.key==="comments")){
+       try{if(await maxCall("comments46",cfg.secret)!==true)throw Error()}
+       catch{throw Error("Для комментариев обновите Apps Script до 4.6 и проверьте подключение MAX.")}
+     }
      if(model.buttons.some(b=>auto(b.key))){
        try{if(await maxCall("forms",cfg.secret)!==true)throw Error()}
        catch{throw Error("Для кнопок заявок подключите Apps Script 4.4 и проверьте код MAX.")}
@@ -371,7 +375,7 @@ function paintMedia(value){
 function draw(open=-1){
  $("#prows").innerHTML=model.buttons.map((x,i)=>`<details class="prow" ${open===i?"open":""}><summary>${e(x.text||"Кнопка "+(i+1))}</summary><div class="ptop"><b>Порядок</b><div>${["↑","↓","Удалить"].map((t,j)=>'<button data-move="'+j+'" '+((j===0&&!i)||(j===1&&i===model.buttons.length-1)?"disabled":"")+'>'+t+'</button>').join(" ")}</div></div>
  <div class="pgrid"><label>Действие<select data-k="key">${Object.entries(labels).map(([k,v])=>option(k,v,x.key)).join("")}</select></label><label>Подпись<input data-k="text" maxlength="60" value="${e(x.text)}"></label></div>
- ${auto(x.key)?'<small>Откроется форма MAX. Лид появится после отправки. Город и ЖК укажите в дополнительных настройках.</small>':'<label>Ссылка HTTPS<input data-k="url" placeholder="https://" value="'+e(x.url)+'"></label>'}</details>`).join("");
+ ${x.key==="comments"?'<small>Откроется обсуждение этой публикации в MAX.</small>':auto(x.key)?'<small>Откроется форма MAX. Лид появится после отправки. Город и ЖК укажите в дополнительных настройках.</small>':'<label>Ссылка HTTPS<input data-k="url" placeholder="https://" value="'+e(x.url)+'"></label>'}</details>`).join("");
  root.querySelectorAll(".prow").forEach((row,i)=>{
  const x=model.buttons[i];
  row.querySelectorAll("[data-k]").forEach(c=>c.oninput=()=>{const k=c.dataset.k;if(k==="key"){if(x.text===labels[x.key])x.text=labels[c.value];x.url=""}x[k]=c.value;save();if(k==="key")draw(i);else {row.querySelector("summary").textContent=x.text||"Без подписи";preview()}});
