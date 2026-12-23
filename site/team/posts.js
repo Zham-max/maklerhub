@@ -266,7 +266,7 @@ const icons52={
 };
 const icon52=k=>'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons52[k]+'"/></svg>';
 function control52(action,icon,title,full=false){
- return '<button data-do="'+action+'" title="'+e(title)+'" aria-label="'+e(title)+'">'+icon52[icon]+(full?e(title):"")+'</button>'
+ return '<button data-do="'+action+'" title="'+e(title)+'" aria-label="'+e(title)+'">'+icon52(icon)+(full?e(title):"")+'</button>'
 }
 function clear52(){
  historyVersion++;data52=null;loaded52=0;loading52=false;error52="";

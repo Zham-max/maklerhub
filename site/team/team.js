@@ -4484,7 +4484,7 @@
     }
   }
   const discussionView=lazyView("discussion","../lead/discussion.css?v=48","../lead/discussion.js?v=48",()=>()=>window.mhDiscussion.team($("discussion"),maxCall,show));
-  const postView=lazyView("posts","./posts.css?v=52","./posts.js?v=52",()=>window.mountPosts(options));
+  const postView=lazyView("posts","./posts.css?v=52","./posts.js?v=53",()=>window.mountPosts(options));
   show(E.some((e) => e[0] === chMe()) ? chMe() : E[0][0]);
   startExtras();
 })();
