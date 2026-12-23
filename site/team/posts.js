@@ -12,7 +12,7 @@ try{
  const saved=JSON.parse(localStorage.getItem(storeKey));
  if(Array.isArray(saved?.drafts)&&Array.isArray(saved.sets))cache=saved;
 }catch{}
-let model=cache.drafts[0]||fresh(),mediaUrl="",revision=0;
+let model=cache.drafts[0]||fresh(),revision=0;
 function persist(){
  try{localStorage.setItem(storeKey,JSON.stringify(cache));return true}catch{alert("Не удалось сохранить. Проверьте место в браузере.");return false}
 }
@@ -61,8 +61,9 @@ function mountSelf35(){
  function offer(action){
    mode=action;
    if(pendingMedia){info("Дождитесь сохранения файла.");return}
-   if(!model.body.trim()&&!$("#pattached").textContent){info("Добавьте текст или вложение.");$("#pbody").focus();return}
-   if(model.body.length+(model.erid?7+model.erid.length:0)>4096){info("Сократите текст до 4096 символов с учётом ERID.");return}
+   if(album.length>limit())return info("Для кнопок оставьте до 11 фотографий.");
+   if(!model.body.trim()&&!album.length){info("Добавьте текст или вложение.");$("#pbody").focus();return}
+   if(model.body.length+(model.erid?7+model.erid.length:0)>4000){info("Сократите текст до 4000 символов с учётом ERID.");return}
    if(model.date&&mode==="channel"){info("Публикация по расписанию пока недоступна. Выберите «Сейчас».");return}
    for(const b of model.buttons){
      if(!b.text.trim()){info("Укажите подпись каждой кнопки.");return}
@@ -161,13 +162,19 @@ function mountSelf35(){
        try{if(await maxCall("forms",cfg.secret)!==true)throw Error()}
        catch{throw Error("Для кнопок заявок подключите Apps Script 4.4 и проверьте код MAX.")}
      }
-     const f=await media("get");
-     if(f&&(!f.size||f.size>8*1024*1024))throw Error("Выберите непустой файл до 8 МБ.");
-     const item={id:model.id,title:model.title,city:model.city,project:model.project,body:model.body,erid:model.erid,buttons:model.buttons,request:crypto.randomUUID(),action:mode};
-     if(f){
-       const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=()=>reject(Error("Не удалось прочесть файл."));r.readAsDataURL(f)});
-       item.file={name:f.name,type:f.type,data}
+     const files=asFiles(await media("get"));
+     if(files.length!==album.length||files.length>limit()||bytesOf(files)>totalBytes)throw Error("Проверьте количество и объём вложений.");
+     if(files.length>1){
+       try{if(await maxCall("album",cfg.secret)!==true)throw Error()}
+       catch{throw Error("Для нескольких фото обновите Apps Script до 4.5 и проверьте подключение MAX.")}
      }
+     const item={id:model.id,title:model.title,city:model.city,project:model.project,body:model.body,erid:model.erid,buttons:model.buttons,request:crypto.randomUUID(),action:mode};
+     const uploads=[];
+     for(const f of files){
+       const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=()=>reject(Error("Не удалось прочесть файл."));r.readAsDataURL(f)});
+       uploads.push({name:f.name,type:f.type,data})
+     }
+     if(uploads.length===1)item.file=uploads[0];else if(uploads.length)item.files=uploads;
      pending={...cfg,item};
      remember();
      sendHosted(pending,false);
@@ -181,7 +188,7 @@ function render(){
 <div class="ptop"><div class="ptabs"><button id="pedit" aria-pressed="true">Редактор</button><button id="plist" aria-pressed="false">Черновики · ${cache.drafts.length}</button></div><button id="pnew">＋ Новый пост</button></div>
 <div id="pdrafts" class="pcard" hidden></div>
 <div class="pcard" id="pform">
- <div class="ptop"><b>Текст публикации</b><div><button data-wrap="b"><b>Ж</b></button> <button data-wrap="i"><i>К</i></button> <button data-wrap="emoji">🏠</button></div></div> <textarea id="pbody" data-field="body" aria-label="Текст публикации" maxlength="4096" rows="5" placeholder="Введите текст публикации…">${e(model.body)}</textarea>
+ <div class="ptop"><b>Текст публикации</b><div><button data-wrap="b"><b>Ж</b></button> <button data-wrap="i"><i>К</i></button> <button data-wrap="emoji">🏠</button></div></div> <textarea id="pbody" data-field="body" aria-label="Текст публикации" maxlength="4000" rows="5" placeholder="Введите текст публикации…">${e(model.body)}</textarea>
 <div class="ptop"><div class="pattach"><button data-accept="image/jpeg,image/png,image/webp">Фото</button><button data-accept="video/mp4">Видео</button><button data-accept="application/pdf">Файл</button></div><small id="pcounter"></small></div>
 <input hidden id="pfile" type="file"><div id="pattached"></div>
 <div class="punit"><div class="ptop"><b>Кнопки</b><button id="padd">＋ Добавить кнопку</button></div><div id="prows"></div></div>
@@ -203,7 +210,7 @@ function render(){
 <label>Код подключения из свойства mh35_pair<input id="pselfKey" type="password" autocomplete="off" placeholder="mh35_…"></label>
 <small>Код действует в этой вкладке до её закрытия.</small>
 <button id="pselfForget">Забыть подключение</button></details>
-<small id="pselfDeliveryHint">Файл до 8 МБ. Результат появится здесь.</small>
+<small id="pselfDeliveryHint">Вложения до 8 МБ суммарно. Результат появится здесь.</small>
 <p role="status" id="pselfStatus"></p><button id="pselfCheckInline">Проверить статус</button><button id="pselfReset">Начать новый запрос после проверки</button>
 <div class="pactions"><button id="pselfCancel">Отмена</button><button id="pselfGo" class="pmain">Отправить себе</button></div></dialog><dialog id="pview" class="pcard"><div class="ptop"><b>Предпросмотр MAX</b><button id="pclose" aria-label="Закрыть">×</button></div>
  <div class="pchat"><div class="pbubble"><b>Маклер.Хаб</b><div id="pmedia"></div><div id="ptext"></div></div><div id="pkeys"></div></div> <p class="phelp">Проверяйте кнопки в личном сообщении MAX.</p><small id="pnote" role="status"></small><button id="pgoto">Открыть лиды →</button></dialog></div>`;
@@ -226,7 +233,7 @@ function render(){
  $("#pclose").onclick=()=>$("#pview").close();
  $("#pgoto").onclick=()=>{$("#pview").close();show("leads")};
  $("#pview").onclose=()=>$("#pview").querySelector("video")?.pause();
- root.querySelectorAll("[data-accept]").forEach(b=>b.onclick=()=>{const f=$("#pfile");f.accept=b.dataset.accept;f.value="";f.click()});
+ root.querySelectorAll("[data-accept]").forEach(b=>b.onclick=()=>{const f=$("#pfile");f.multiple=b.dataset.accept.startsWith("image");f.accept=b.dataset.accept;f.value="";f.click()});
  $("#maxConnect").onclick=async()=>{
    const secret=$("#maxCode").value.trim(), msg=$("#maxInfo");
    if(!/^mh35_[a-f0-9]{32}$/.test(secret)){msg.textContent="Проверьте код mh35_pair.";return}
@@ -254,22 +261,112 @@ function render(){
  root.querySelectorAll("[data-wrap]").forEach(btn=>btn.onclick=()=>{
  const a=$("#pbody"),k=btn.dataset.wrap,part=a.value.slice(a.selectionStart,a.selectionEnd)||"текст";
  const insert=k==="emoji"?"🏠":"<"+k+">"+part+"</"+k+">";
- if(a.value.length-a.selectionEnd+a.selectionStart+insert.length>4096)return;
+ if(a.value.length-a.selectionEnd+a.selectionStart+insert.length>4000)return;
  a.setRangeText(insert,a.selectionStart,a.selectionEnd,"end");a.focus();a.oninput()});
- $("#pfile").onchange=async ev=>{
- const f=ev.target.files[0],ver=revision;if(!f)return;
- if(f.size>8*1024*1024||!["image/jpeg","image/png","image/webp","video/mp4","application/pdf"].includes(f.type)){ev.target.value="";return info("Выберите JPG, PNG, WebP, MP4 или PDF до 8 МБ.")}
- pendingMedia=true;try{await media("put",f);if(ver===revision){save();paintMedia(f)}}catch{info("Не удалось сохранить вложение.")}finally{pendingMedia=false}};
- draw();const ver=revision;paintMedia(null);media("get").then(f=>{if(revision===ver)paintMedia(f)}).catch(()=>info("Хранилище вложений недоступно."))
+ $("#pfile").onchange=ev=>{
+  const selected=Array.from(ev.target.files);ev.target.value="";
+  if(selected.length)storeAlbum([...album,...selected],true)
+ };
+ draw();const ver=revision;paintMedia([]);pendingMedia=true;
+ media("get").then(f=>{if(revision===ver)paintMedia(f)}).catch(()=>{if(revision===ver)info("Хранилище вложений недоступно.")}).finally(()=>{if(revision===ver)pendingMedia=false})
 }
-function paintMedia(f){
- if(mediaUrl)URL.revokeObjectURL(mediaUrl);
- const badge=$("#pattached");badge.replaceChildren();const node=$("#pmedia");node.replaceChildren();if(!f)return;
- const item=document.createElement(f.type.startsWith("image")?"img":f.type==="video/mp4"?"video":"span");
- if(item.tagName==="SPAN")item.textContent="PDF · "+f.name;
- else {mediaUrl=URL.createObjectURL(f);item.src=mediaUrl;item.controls=true}
- const generation=revision;const del=document.createElement("button");del.textContent="Убрать вложение";del.onclick=async()=>{await media("delete");if(revision!==generation)return;$("#pfile").value="";paintMedia(null)};
- node.append(item);badge.append(document.createTextNode(f.name),del)
+const totalBytes=8*1024*1024;
+const asFiles=value=>Array.isArray(value)?value:value?[value]:[];
+const photo=f=>["image/jpeg","image/png","image/webp"].includes(f.type);
+const limit=()=>model.buttons.length?11:12;
+const bytesOf=list=>list.reduce((n,f)=>n+f.size,0);
+let album=[],urls=[],dragIndex=null;
+async function compress(file,budget){
+ if(!file.size||!photo(file))throw Error("Выберите непустые JPG, PNG или WebP.");
+ const img=await createImageBitmap(file);
+ try{
+  let ratio=Math.min(1,2400/Math.max(img.width,img.height));
+  if(ratio===1&&file.size<=budget)return file;
+  const canvas=document.createElement("canvas");
+  for(let pass=0;pass<7;pass++){
+   canvas.width=Math.max(1,Math.round(img.width*ratio));
+   canvas.height=Math.max(1,Math.round(img.height*ratio));
+   const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",pass===0 ? .89 : pass===1 ? .82 : .78));
+   if(!blob)break;
+   if(blob.size<=budget)return new File([blob],file.name.replace(/\.[^.]*$/,"")+".jpg",{type:"image/jpeg"});
+   ratio*=Math.min(.9,Math.sqrt(budget/blob.size)*.98);
+  }
+  throw Error("Не удалось сжать фото. Выберите меньший файл.");
+ }finally{img.close()}
+}
+async function storeAlbum(list,adding=false){
+ if(pendingMedia)return info("Дождитесь сохранения вложений.");
+ const ver=revision;
+ pendingMedia=true;
+ try{
+  if(adding){
+   if(list.length>limit())throw Error("Максимум "+limit()+" фото в этом посте.");
+   if(!list.every(photo)){
+    if(list.length!==1||!["video/mp4","application/pdf"].includes(list[0].type))throw Error("Видео или PDF добавляются отдельно. Сначала уберите прежние вложения.");
+    if(!list[0].size||list[0].size>totalBytes)throw Error("Выберите непустой файл до 8 МБ.");
+   }else{
+    const out=[];
+    const budget=Math.floor(totalBytes/list.length);
+    for(const f of list){
+     if(ver!==revision)return;
+     info("Подготовка фото "+(out.length+1)+" из "+list.length+"…");
+     out.push(album.includes(f)&&f.size<=budget?f:await compress(f,budget));
+    }
+    list=out;
+   }
+  }
+  if(ver!==revision)return;
+  await media(list.length?"put":"delete",list.length===1?list[0]:list);
+  if(ver===revision){paintMedia(list);save()}
+ }catch(err){if(ver===revision)info(err instanceof DOMException?"Не удалось обработать файл или сохранить его в браузере.":err.message)}
+ finally{if(ver===revision)pendingMedia=false}
+}
+function movePhoto(from,to){
+ if(!Number.isInteger(from)||from===to||from<0||to<0||from>=album.length||to>=album.length)return;
+ const next=album.slice();next.splice(to,0,next.splice(from,1)[0]);storeAlbum(next)
+}
+function paintMedia(value){
+ urls.forEach(u=>URL.revokeObjectURL(u));urls=[];dragIndex=null;album=asFiles(value);
+ const badge=$("#pattached"),node=$("#pmedia");badge.replaceChildren();node.replaceChildren();
+ if(!album.length)return;
+ const grid=document.createElement("div");grid.className="albumGrid";
+ if(photo(album[0])){
+  const title=document.createElement("small");
+  title.textContent="Фото · "+album.length+" · "+(bytesOf(album)/1048576).toFixed(1)+" МБ";
+  badge.append(title);
+  if(album.length<limit()){
+   const add=document.createElement("button");add.textContent="＋ Добавить фото";
+   add.onclick=()=>root.querySelector('[data-accept^="image"]').click();badge.append(add)
+  }
+  badge.append(grid);
+ }
+ album.forEach((f,i)=>{
+  const tile=document.createElement("div"),bar=document.createElement("div");
+  function button(label,title,action,disabled=false){
+   const b=document.createElement("button");b.type="button";b.textContent=label;b.title=title;b.setAttribute("aria-label",title);b.disabled=disabled;b.onclick=action;bar.append(b)
+  }
+  if(photo(f)){
+   tile.className="albumTile";tile.draggable=true;tile.ondragstart=ev=>{dragIndex=i;ev.dataTransfer.setData("text/plain",String(i));ev.dataTransfer.effectAllowed="move"};
+   tile.ondragend=()=>{dragIndex=null};
+   tile.ondragover=ev=>{if(dragIndex!==null)ev.preventDefault()};
+   tile.ondrop=ev=>{ev.preventDefault();movePhoto(dragIndex,i);dragIndex=null};
+   const img=document.createElement("img");img.alt="Фото "+(i+1);img.draggable=false;
+   img.src=URL.createObjectURL(f);urls.push(img.src);node.append(img.cloneNode());tile.append(img);
+   const order=document.createElement("span");order.textContent=i+1;tile.append(order);
+   if(album.length>1){
+    button("←","Переместить фото "+(i+1)+" влево",()=>movePhoto(i,i-1),!i);
+    button("→","Переместить фото "+(i+1)+" вправо",()=>movePhoto(i,i+1),i===album.length-1)
+   }
+   grid.append(tile);tile.append(bar);
+  }else{
+   if(f.type==="video/mp4"){const v=document.createElement("video");v.src=URL.createObjectURL(f);urls.push(v.src);v.controls=true;node.append(v)}
+   else node.textContent="PDF · "+f.name;
+   badge.append(document.createTextNode(f.name),bar)
+  }
+  button(photo(f)?"×":"Убрать вложение","Убрать "+f.name,()=>storeAlbum(album.filter((_,k)=>k!==i)));
+ })
 }
 function draw(open=-1){
  $("#prows").innerHTML=model.buttons.map((x,i)=>`<details class="prow" ${open===i?"open":""}><summary>${e(x.text||"Кнопка "+(i+1))}</summary><div class="ptop"><b>Порядок</b><div>${["↑","↓","Удалить"].map((t,j)=>'<button data-move="'+j+'" '+((j===0&&!i)||(j===1&&i===model.buttons.length-1)?"disabled":"")+'>'+t+'</button>').join(" ")}</div></div>
@@ -283,7 +380,7 @@ function draw(open=-1){
 }
 function preview(){
 
- $("#pcounter").textContent=model.body.length+" / 4096";
+ $("#pcounter").textContent=model.body.length+" / 4000";
  $("#ptext").innerHTML=e(model.body||"Здесь появится текст публикации").replace(/&#60;(\/?[bi])&#62;/g,"<$1>")+(model.erid?"<br>erid: "+e(model.erid):"");
  $("#pkeys").replaceChildren();
  model.buttons.forEach(x=>{

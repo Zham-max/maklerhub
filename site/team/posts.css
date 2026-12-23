@@ -53,3 +53,10 @@
 #posts #pform>.pactions{display:grid;grid-template-columns:auto auto 1fr auto}
 #posts #pform>.pactions button:last-child,#posts #pselfDialog .pactions button:last-child{grid-column:auto}
 @media(max-width:700px){#posts #pform>.pactions{grid-template-columns:1fr 1fr}}
+#posts .albumGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(114px,100%),1fr));gap:10px;width:100%}
+#posts .albumTile{position:relative;cursor:grab;min-width:0;background:var(--card);border-radius:11px;overflow:hidden;border:1px solid #8798ae55}
+#posts .albumTile img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+#posts .albumTile span{position:absolute;left:6px;top:6px;background:#102131d9;color:white;border-radius:20px;min-width:22px;text-align:center;padding:3px;font-size:12px}
+#posts .albumTile div{display:flex;gap:3px;padding:4px}
+#posts #pattached .albumTile button{flex:1;min-width:0;min-height:34px;padding:3px;font-size:17px}
+#posts .albumTile button:disabled{opacity:.35}
