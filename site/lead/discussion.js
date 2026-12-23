@@ -15,10 +15,52 @@ function open(root,data,call,admin=false,show){
  let parent="",pending=null,busy=false;
  box.placeholder="Написать комментарий…";box.maxLength=1000;box.rows=3;box.required=true;
  box.setAttribute("aria-label","Текст комментария");send.type="submit";status.setAttribute("role","status");
- top.append(heading,refresh);form.append(reply,box,hint,send);
- root.append(top,el("p",data.title,"mftitle"));
- if(data.test)root.append(el("small","Личная проверка. Комментарии видны только здесь до закрытия страницы.","mftest"));
- root.append(list,status,form);
+ let generation=0,reading=false;
+ function resizeBox(){
+   box.style.height="auto";
+   box.style.height=Math.min(116,Math.max(40,box.scrollHeight+2))+"px";
+ }
+ if(admin){
+   top.append(heading,refresh);form.append(reply,box,hint,send);
+   root.append(top,el("p",data.title,"mftitle"),list,status,form);
+ }else{
+   document.body.classList.add("forumPage");
+   top.className="forumTop";list.className="forumList";reply.className="forumReply";
+   heading.textContent="Комментарии";
+   top.append(heading,el("div","Маклер.Хаб"));
+   if(data.test)top.append(el("small","Тест","forumTest"));
+   box.rows=1;box.addEventListener("input",resizeBox);
+   send.setAttribute("aria-label","Отправить комментарий");
+   send.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>';
+   form.append(status,reply,box,send);root.append(top,list,form);
+   const fit=()=>{
+     const vp=window.visualViewport;
+     root.style.height=(vp?.height||innerHeight)+"px";
+     root.style.top=(vp?.offsetTop||0)+"px";
+   };
+   fit();window.visualViewport?.addEventListener("resize",fit);
+   window.visualViewport?.addEventListener("scroll",fit);
+   window.addEventListener("resize",fit);
+   if(!data.test){
+     const sync=async()=>{
+       if(document.hidden||busy||reading||!root.isConnected)return;
+       const start=generation;reading=true;
+       try{
+         const next=await call("open");
+         if(start!==generation||busy||!root.isConnected||!next.discussion)return;
+         if(JSON.stringify(next.rows)!==JSON.stringify(data.rows)){
+           const y=list.scrollTop,atEnd=list.scrollHeight-y-list.clientHeight<45;
+           data=next;draw();list.scrollTop=atEnd?list.scrollHeight:y;
+         }
+         if(status.dataset.offline){status.textContent="";delete status.dataset.offline}
+       }catch(err){
+         if(start===generation&&!status.textContent){status.textContent=err.message;status.dataset.offline="1"}
+       }finally{reading=false}
+     };
+     setInterval(sync,20000);
+     document.addEventListener("visibilitychange",sync);
+   }
+ }
  function choose(row){
    parent=row?.id||"";pending=null;reply.replaceChildren();
    if(row){reply.append(el("small","Ответ для "+row.name),btn("Отмена",()=>choose(null)));box.focus()}
@@ -30,13 +72,13 @@ function open(root,data,call,admin=false,show){
  }
  async function act(op,args={}){
   if(busy)return;
-  busy=true;status.textContent="";form.inert=true;list.inert=true;refresh.disabled=true;
+  busy=true;generation++;delete status.dataset.offline;status.textContent="";form.inert=true;list.inert=true;refresh.disabled=true;
   try{
    const next=data.test?demo(op,args):await call(op,args);
    if(!next?.ok)throw Error(next?.message||"Нет подтверждения от сервера.");
    if(!root.isConnected)return;
    data=next;
-   if(op==="add"){box.value="";choose(null)}
+   if(op==="add"){box.value="";choose(null);if(!admin)resizeBox()}
    draw();
    if(op==="add")list.lastElementChild?.scrollIntoView({block:"nearest"});
    if(op==="lead")status.append("Лид добавлен. ",btn("Открыть лиды",()=>{window.dispatchEvent(new Event("mh-max-connected"));show("leads")}));
@@ -44,8 +86,8 @@ function open(root,data,call,admin=false,show){
   finally{form.inert=false;list.inert=false;refresh.disabled=false;busy=false}
  }
  function draw(){
-  list.replaceChildren();heading.textContent="Комментарии · "+data.rows.filter(x=>!x.hidden).length;
-  if(!data.rows.length)list.append(el("p","Обсуждение пока пустое. Задайте первый вопрос.","mfempty"));
+  list.replaceChildren();if(admin)heading.textContent="Комментарии · "+data.rows.filter(x=>!x.hidden).length;
+  if(!data.rows.length)list.append(el("p",admin?"Обсуждение пока пустое. Задайте первый вопрос.":"Пока нет комментариев. Будьте первым!","mfempty"));
   const map=new Map(data.rows.map(x=>[x.id,x]));
   for(const row of data.rows){
    const item=el("article",null,"mfitem"),head=el("div",null,"mfhead"),avatar=el("span",row.name.slice(0,1).toUpperCase(),"mfavatar");

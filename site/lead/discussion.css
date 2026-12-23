@@ -17,3 +17,34 @@
 .mhforum .mfstatus:not(:empty){padding:12px 0;font-size:14px}
 .mhforum textarea{margin:8px 0;display:block}
 .mhforum .mfempty{margin:22px 0}
+
+/* Окно обсуждения в MAX */
+body.forumPage{margin:0;padding:0;background:#fff;overflow:hidden;color:#191b26;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.forumPage main{padding:0;max-width:none}
+.forumPage main>header{display:none}
+.forumPage .mhforum{--violet:#5046e5;position:fixed;inset:0 0 auto;display:flex;flex-direction:column;max-width:none;height:100dvh;background:#fff;box-shadow:none;border-radius:0;padding:0;overflow:hidden}
+.forumPage .forumTop{position:relative;flex:none;background:var(--violet);color:white;text-align:center;padding:calc(16px + env(safe-area-inset-top)) 12px 15px;font-size:13px;font-weight:500;line-height:18px}
+.forumPage .forumTop h2{margin:0 0 2px;font-size:18px;line-height:23px;font-weight:700;letter-spacing:-.3px}
+.forumPage .forumTop div{color:#e5e3ff}
+.forumPage .forumTest{position:absolute;right:14px;bottom:15px;font-size:11px}
+.forumPage .forumList{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 max(16px,calc((100% - 680px)/2));scrollbar-width:thin}
+.forumPage .mfempty{margin:54px auto 0;color:#8b96ac;opacity:1;font-size:14px;line-height:20px;text-align:center}
+.forumPage .mfitem{border-color:#eef0f6}
+.forumPage .mfitem:first-child{border-top:0}
+.forumPage .mfitem p{margin:3px 0 4px 40px;font-size:15px}
+.forumPage .mfavatar{color:#5146d7;background:#efedff}
+.forumPage .mfhead small{color:#707e96;font-size:12px}
+.forumPage .mfquote{margin:4px 0 6px 40px;border-color:#aaa4fc;color:#526078}
+.forumPage .mfbar{margin-left:40px;gap:14px}
+.forumPage .mhforum button[type=button]{color:var(--violet);background:none;border:none;padding:2px 0;font-weight:500;min-height:30px}
+.forumPage .mfbar button[aria-pressed=true]{color:#ce3758}
+.forumPage .mhforum form{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:0 8px;align-items:end;flex:none;border-radius:0;border-top:1px solid #e3e7ef;padding:12px max(16px,calc((100% - 680px)/2)) calc(12px + env(safe-area-inset-bottom));background:#fff}
+.forumPage .forumReply,.forumPage .mfstatus{grid-column:1/-1}
+.forumPage .forumReply:not(:empty){display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:10px}
+.forumPage .mfstatus:not(:empty){padding:0 0 8px;color:#a33020}
+.forumPage .mhforum textarea{height:40px;min-height:40px;max-height:116px;resize:none;margin:0;padding:9px 14px;line-height:20px;font-size:16px;border:1px solid #e0e5ef;border-radius:21px;color:#171c29;background:#fff;outline:none}
+.forumPage .mhforum textarea:focus{border-color:#918afa}
+.forumPage textarea::placeholder{font-size:14px;color:#78859b}
+.forumPage .mhforum form button[type=submit]{margin:0;padding:0;display:grid;place-items:center;min-height:40px;height:40px;border-radius:22px;background:var(--violet);color:white}
+.forumPage button[type=submit] svg{width:20px;height:20px}
+.forumPage form[inert] button{opacity:.55}
