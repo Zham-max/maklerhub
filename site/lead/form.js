@@ -43,12 +43,13 @@ async function open(){
    if(!$("name").value&&user)$("name").value=[user.first_name,user.last_name].filter(Boolean).join(" ");
  }
  try{
-  const data=await call("open");
+  const [data]=await Promise.all([call("open"),discussion?import("./discussion.js?v=54"):null]);
   if(data.discussion){
     document.body.classList.add("forumPage");
     $("state").hidden=true;
     document.title="Комментарии · Маклер.Хаб";
     const root=document.createElement("section");document.querySelector("main").append(root);
+    if(!window.mhDiscussion)await import("./discussion.js?v=54");
     window.mhDiscussion.open(root,data,call);$("shell").remove();return;
   }
   if(data.duplicate)return status("Заявка уже принята","Повторно заполнять форму не нужно.");

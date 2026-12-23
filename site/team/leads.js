@@ -5,7 +5,14 @@ dlg.id="leadEditor";document.body.append(dlg);
 let board=true;
 
 let syncMessage="MAX · ожидание синхронизации";
-let syncing=false,lastAttempt=0,revision48=null;
+let syncing=false,lastAttempt=0,revision48=null,delay54=8000,leadTimer54;
+function schedule54(){
+ clearTimeout(leadTimer54);
+ if(document.hidden||!navigator.onLine||!pair())return;
+ leadTimer54=setTimeout(()=>syncLive(),Math.max(1500,(root.hidden?30000:delay54)-(Date.now()-lastAttempt)));
+}
+new MutationObserver(()=>{if(!root.hidden)syncLive(true);else schedule54()}).observe(root,{attributes:true,attributeFilter:["hidden"]});
+
 const editingKeys=new Set(),deletedKeys=new Set();
 let mutationVersion=0;
 function removeLeadTask(id){
@@ -64,10 +71,11 @@ function applyLiveRows(list){
  return dirty;
 }
 async function syncLive(force=false){
- if(!ready()||syncing||editingKeys.size||dlg.open||document.hidden)return;
+ if(document.hidden||!navigator.onLine||syncing)return;
+ if(!ready()||editingKeys.size||dlg.open){schedule54();return}
  const secret=pair();
  if(!secret){showSync("Подключите MAX в разделе «Публикации MAX» → «Дополнительные настройки»");return}
- if(!force&&Date.now()-lastAttempt<20000)return;
+ if(Date.now()-lastAttempt<(force?1500:root.hidden?30000:delay54)){schedule54();return}
  syncing=true;lastAttempt=Date.now();const requestVersion=mutationVersion;
  try{
    const result=await rpcLead("list",secret,revision48);
@@ -76,17 +84,18 @@ async function syncLive(force=false){
    if(secret!==pair()||dlg.open||editingKeys.size||requestVersion!==mutationVersion)return;
    const removed=applyDeletedKeys(Array.isArray(result.deleted)?result.deleted:[]);
    const changed=applyLiveRows(result.leads)||removed;
+   delay54=changed||!revision48?8000:Math.min(20000,delay54+3000);
    revision48=result.rev||null;
    const stamp=new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Irkutsk"});
    const stale=!result.lastPoll||Date.now()-result.lastPoll>20*60000;
    showSync("MAX · "+(stale?"проверьте обработчик событий":"синхронизировано")+" · "+stamp);
    if(changed&&!root.hidden)render();
- }catch(_){showSync("MAX · связь с очередью не подтверждена. Повтор через 30 секунд.")}
- finally{syncing=false}
+ }catch(_){delay54=30000;showSync("MAX · связь с очередью не подтверждена. Повтор через 30 секунд.")}
+ finally{syncing=false;schedule54()}
 }
 {
- setInterval(()=>syncLive(),30000);
- document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncLive(true)});
+ window.addEventListener("online",()=>syncLive(true));
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncLive(true);else clearTimeout(leadTimer54)});
  window.addEventListener("mh-team-ready",()=>syncLive(true),{once:true});
  window.addEventListener("mh-max-connected",()=>syncLive(true));
  setTimeout(()=>syncLive(true),0);

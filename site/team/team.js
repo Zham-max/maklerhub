@@ -1319,6 +1319,7 @@
     if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
     renderAll();
   }
+  let confirmed54=null;
   function pull() {
     if (!API || document.hidden || !navigator.onLine || busy || dirty || saveTimer) return;
     busy = 1;
@@ -1327,7 +1328,7 @@
     };
     q(R > 0)
       .then(function (j) {
-        if (!R || (j && j.data !== undefined)) return j;
+        if (!R || (j && (j.err || j.data !== undefined))) return j;
         if (j && !j.err && j.ver !== undefined && j.data === undefined && j.ver === R && R > 0) return null;
         return q(0);
       })
@@ -1340,6 +1341,7 @@
         if (j && j.err === "key") throw "key";
         if (!j || j.err || j.ver === undefined) throw 0;
         R = j.ver;
+        confirmed54=j.data?JSON.stringify(j.data):null;
         if (!j.data) {
           dirty = 1;
           push();
@@ -1374,6 +1376,12 @@
     setSt("Сохраняю…");
     var payload = sh(),
       P = JSON.stringify(payload);
+    if (R && confirmed54 === P) {
+      busy = dirty = 0;
+      setSt("Синхронизировано");
+      return;
+    }
+    confirmed54=null;
     jf(
       API,
       {
@@ -1393,6 +1401,7 @@
         }
         if (j.ok) {
           R = j.ver;
+          confirmed54=P;
           S.base = baseOf(JSON.parse(P), false);
           lsSave();
           if (JSON.stringify(sh()) === P) {
@@ -1403,6 +1412,7 @@
             pt = setTimeout(push, 800);
           }
         } else if (j.data) {
+          confirmed54=JSON.stringify(j.data);
           R = j.ver;
           apply(j.data);
           rerender();
@@ -2432,6 +2442,7 @@
   const sections = ["discussion","posts","leads","team", "cal", "meet", "chat", "str", "plan", "kb"];
   function show(v) {
     V = v;
+    window.dispatchEvent(new Event("mh-section54"));
     const key = sections.includes(v) ? v : "emp";
     for (const id of ["emp", ...sections]) $(id).hidden = id !== key;
     if (key === "emp") {
@@ -3399,11 +3410,18 @@
       }
     };
     wake();
-    setInterval(() => {
-      if (!dirty && Date.now() - lastSync >= (V === "chat" ? 3000 : 8000)) wake();
-    }, 1000);
-    window.addEventListener("online", wake);
-    document.addEventListener("visibilitychange", wake);
+    let pulse54;
+    const tick54=()=>{
+      clearTimeout(pulse54);
+      if(document.hidden||!navigator.onLine)return;
+      if(!dirty&&Date.now()-lastSync>=(V==="chat"?3000:8000))wake();
+      pulse54=setTimeout(tick54,Math.max(1000,(V==="chat"?3000:8000)-(Date.now()-lastSync)));
+    };
+    const resume54=()=>{wake();tick54()};
+    tick54();
+    window.addEventListener("online",resume54);
+    document.addEventListener("visibilitychange",resume54);
+    window.addEventListener("mh-section54",tick54);
     window.addEventListener("focus", wake);
   } else {
     setSt("Локально");
@@ -4483,8 +4501,8 @@
       }).finally(()=>{loading=false});
     }
   }
-  const discussionView=lazyView("discussion","../lead/discussion.css?v=48","../lead/discussion.js?v=48",()=>()=>window.mhDiscussion.team($("discussion"),maxCall,show));
-  const postView=lazyView("posts","./posts.css?v=52","./posts.js?v=53",()=>window.mountPosts(options));
+  const discussionView=lazyView("discussion","../lead/discussion.css?v=49","../lead/discussion.js?v=54",()=>()=>window.mhDiscussion.team($("discussion"),maxCall,show));
+  const postView=lazyView("posts","./posts.css?v=52","./posts.js?v=54",()=>window.mountPosts(options));
   show(E.some((e) => e[0] === chMe()) ? chMe() : E[0][0]);
   startExtras();
 })();

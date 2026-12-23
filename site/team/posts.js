@@ -24,7 +24,16 @@ function save(){
   if($("#pmsg"))$("#pmsg").textContent="";
  return true
 }
+const reads54=new Map();
 function media(mode,value,id=model.id){
+ if(mode!=="get"){reads54.delete(id);return media54(mode,value,id)}
+ if(!reads54.has(id)){
+   const pending=media54(mode,value,id).finally(()=>{if(reads54.get(id)===pending)reads54.delete(id)});
+   reads54.set(id,pending)
+ }
+ return reads54.get(id)
+}
+function media54(mode,value,id){
  return new Promise((ok,fail)=>{
  const req=indexedDB.open("mhMaxMedia34",1);
  req.onupgradeneeded=()=>req.result.createObjectStore("files");
@@ -338,7 +347,15 @@ function calendar52(rows){
  '<div class="grid52">'+dow52.map(x=>'<small>'+x+'</small>').join("")+Array.from({length:count},(_,i)=>cell(shift52(first,i-offset),false)).join("")+'</div><div class="legend52">'+["published","waiting","draft","failed"].map(k=>'<small><i class="chip52 '+k+'"></i>'+states52[k]+'</small>').join("")+'</div></section>'+
  '<div class="strip52">'+control52("back","left","На неделю назад")+Array.from({length:13},(_,i)=>cell(shift52(selected52,i-6),true)).join("")+control52("forward","right","На неделю вперёд")+'</div>'
 }
-function release52(){preview52.forEach(url=>URL.revokeObjectURL(url));preview52=[]}
+const lazy54=window.IntersectionObserver?new IntersectionObserver(entries=>{
+ for(const entry of entries){
+   if(!entry.isIntersecting)continue;
+   const node=entry.target;
+   lazy54.unobserve(node);
+   if(node.isConnected)media("get",null,node.dataset.media54).then(files=>thumb52(node,asFiles(files)[0])).catch(()=>{})
+ }
+},{rootMargin:"200px"}):null;
+function release52(){lazy54?.disconnect();preview52.forEach(url=>URL.revokeObjectURL(url));preview52=[]}
 function thumb52(node,f){
  if(!node.isConnected||!f)return;
  node.title=f.name;
@@ -348,7 +365,7 @@ function thumb52(node,f){
 async function library52(box){
  const files=new Map();
  for(const d of cache.drafts){
-   if(!box.isConnected||currentTab!=="files")return;
+   if(root.hidden||!box.isConnected||currentTab!=="files")return;
    const list=asFiles(await media("get",null,d.id));
    for(const f of list)files.set([f.name,f.lastModified,f.size].join("|"),f)
  }
@@ -390,7 +407,10 @@ function paint52(){
      '<div class="tools52">'+(editable?control52("edit","draft","Редактировать"):"")+(content?control52("copy","copy","Дублировать"):"")+
      (canCancel?control52("cancel","remove",state==="failed"?"Снять с очереди":"Отменить публикацию"):state==="draft"||p?.removable?control52("remove","remove",p?"Удалить из MAX":"Удалить черновик"):"")+'</div>';
    cards.append(card);
-   if(r.draft&&p?.media!==0)media("get",null,r.id).then(files=>thumb52(card.firstChild,asFiles(files)[0])).catch(()=>{});
+   if(r.draft&&p?.media!==0){
+     if(lazy54){card.firstChild.dataset.media54=r.id;lazy54.observe(card.firstChild)}
+     else media("get",null,r.id).then(files=>thumb52(card.firstChild,asFiles(files)[0])).catch(()=>{})
+   }
    if(hasText)card.querySelector("p").onclick=ev=>ev.currentTarget.classList.toggle("expanded")
  });
  box.onclick=async ev=>{
@@ -677,5 +697,9 @@ function preview(){
  };$("#pkeys").append(btn)
  })
 }
+new MutationObserver(()=>{
+ if(root.hidden)release52();
+ else if(!$("#editor49")?.open)tab49(currentTab)
+}).observe(root,{attributes:true,attributeFilter:["hidden"]});
 return ()=>{if($("#editor49")?.open)return;render();tab49(currentTab)};
 };

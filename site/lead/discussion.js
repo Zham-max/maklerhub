@@ -41,12 +41,14 @@ function open(root,data,call,admin=false,show){
    window.visualViewport?.addEventListener("scroll",fit);
    window.addEventListener("resize",fit);
    if(!data.test){
+     let gap=8000;
      const sync=async()=>{
        if(document.hidden||busy||reading||!root.isConnected)return;
        const start=generation;reading=true;
        try{
          const next=await call("open",{rev:data.rev,keep:data.rows.length>25?data.rows.map(x=>x.id):[]});
          if(start!==generation||busy||!root.isConnected||!next.discussion)return;
+         gap=next.unchanged?Math.min(25000,gap+4000):8000;
          if(!next.unchanged&&JSON.stringify(next.rows)!==JSON.stringify(data.rows)){
            const y=list.scrollTop,atEnd=list.scrollHeight-y-list.clientHeight<45;
            data=next;draw();list.scrollTop=atEnd?list.scrollHeight:y;
@@ -54,19 +56,22 @@ function open(root,data,call,admin=false,show){
          if(!next.unchanged)data.rev=next.rev;
          if(status.dataset.offline){status.textContent="";delete status.dataset.offline}
        }catch(err){
+         gap=30000;
          if(start===generation&&!status.textContent){status.textContent=err.message;status.dataset.offline="1"}
        }finally{reading=false}
      };
      let timer;
      const poll=async()=>{
        clearTimeout(timer);
-       if(document.hidden||!root.isConnected)return;
+       if(document.hidden||!root.isConnected||!navigator.onLine)return;
        await sync();
        clearTimeout(timer);
-       if(!document.hidden&&root.isConnected)timer=setTimeout(poll,25000);
+       if(!document.hidden&&root.isConnected)timer=setTimeout(poll,gap);
      };
-     timer=setTimeout(poll,25000);
+     timer=setTimeout(poll,gap);
      document.addEventListener("visibilitychange",poll);
+     window.addEventListener("online",poll);
+     form.addEventListener("submit",()=>{gap=8000;clearTimeout(timer);timer=setTimeout(poll,gap)});
    }
  }
  function choose(row){
