@@ -24,8 +24,7 @@ function save(){
   if($("#pmsg"))$("#pmsg").textContent="";
  return true
 }
-function media(mode,value){
- const id=model.id;
+function media(mode,value,id=model.id){
  return new Promise((ok,fail)=>{
  const req=indexedDB.open("mhMaxMedia34",1);
  req.onupgradeneeded=()=>req.result.createObjectStore("files");
@@ -133,7 +132,7 @@ function mountSelf35(){
      active50.add(key);
      dialog.close();
      if(!editing||mode==="channel"){
-       if(currentTab!=="draft")$("#editor49").onclose=()=>$("#pview").querySelector("video")?.pause();
+       
        $("#editor49").close();
      }
      else{busy=false;btn.disabled=false}
@@ -206,6 +205,9 @@ async function execute50(job){
      recover50.delete(key);forget();
      if(!personal){
        const draft=cache.drafts.find(x=>x.id===item.id);
+       if(item.editRun&&!item.keepMedia){
+         try{await media(files.length?"put":"delete",files,item.id)}catch{}
+       }
        if(draft){
          if(item.schedule)draft.plan49=true;
          else{draft.sent49=true;delete draft.plan49}
@@ -214,6 +216,11 @@ async function execute50(job){
      }
      const message=checking?"Предыдущая отправка подтверждена. Повтора не было.":item.schedule?"Запланировано на "+date49(item.schedule)+" · Иркутск":personal?"Отправлено вам в MAX":item.editRun?"Пост обновлён в MAX":"Опубликовано в MAX";
      tell(message,"ok");
+     if(!personal){
+       invalidate52();
+       if(item.schedule)selected52=local52(item.schedule).slice(0,10);
+       else if(!item.editRun)selected52=today52()
+     }
      if(!personal&&!$("#editor49")?.open&&$("#pdrafts")&&root.getClientRects().length)tab49(currentTab);
      return
    }
@@ -224,7 +231,7 @@ async function execute50(job){
    tell(!started?(err.message||"Не удалось подготовить пост."):(item.schedule?"Проверьте вкладку «Запланированные» перед повтором.":"Нет подтверждения. Проверьте "+(personal?"личный чат":"канал")+" MAX перед повтором."),"error")
  }finally{active50.delete(key)}
 }
-let currentTab="draft",historyVersion=0,editing=null,laterMode=false;
+let currentTab="calendar",historyVersion=0,editing=null,laterMode=false;
 const secret49=()=>sessionStorage.getItem("mh41_pair")||"";
 const date49=at=>new Date(at).toLocaleString("ru-RU",{timeZone:"Asia/Irkutsk",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 const label49=()=>editing?"Сохранить и обновить в канале":laterMode?"Запланировать":"Опубликовать";
@@ -239,67 +246,205 @@ function open49(draft,entry=null){
  editing=entry;model=structuredClone(draft);
  render(true);$("#editor49").showModal();$("#editor49").scrollTop=0;
 }
-async function tab49(tab){
- currentTab=tab;
- const n=++historyVersion,box=$("#pdrafts"),code=secret49();
- for(const b of root.querySelectorAll("[data-tab49]"))b.setAttribute("aria-pressed",String(b.dataset.tab49===tab));
- const empty=t=>{box.textContent=t};
- box.replaceChildren();
- function row(title,details,handler){
-  const b=document.createElement(handler?"button":"div");b.className="pditem";
-  b.append(document.createTextNode(title||"Без названия"));
-  const small=document.createElement("small");small.textContent=details;b.append(small);
-  if(handler)b.onclick=handler;
-  box.append(b);return b
- }
- if(tab==="draft"){
-  const list=cache.drafts.filter(x=>!x.sent49&&!x.plan49);
-  if(!list.length)empty("Здесь появятся сохранённые черновики.");
-  for(const x of list)row(x.title||x.body.slice(0,70),[x.project,x.city,x.date?.replace("T"," "),x.buttons.length+" кнопок"].filter(Boolean).join(" · "),()=>open49(x));
-  return
- }
- if(!code){empty("Подключите MAX в дополнительных настройках нового поста.");return}
- empty("Получаем публикации…");
- try{
-  const result=await maxCall("history",code);
-  if(n!==historyVersion||!box.isConnected||code!==secret49())return;
-  box.replaceChildren();
-  if(tab==="plan"){
-   if(!result.jobs.length)empty("Запланированных постов нет.");
-   for(const job of result.jobs.sort((a,b)=>a.at-b.at)){
-    const state={waiting:"Запланировано",sending:"Отправляется",failed:"Ошибка",unknown:"Проверьте канал"}[job.state];
-    row(job.title,[date49(job.at)+" · Иркутск",state,job.error].filter(Boolean).join(" · "));
-    if(["waiting","failed"].includes(job.state)){
-     const cancel=document.createElement("button");
-     cancel.textContent=job.state==="failed"?"Снять с очереди":"Отменить публикацию";
-     cancel.onclick=async()=>{
-      if(!confirm("Снять этот пост с очереди?"))return;
-      cancel.disabled=true;
-      try{
-       const r=await maxCall("cancel",code,job.id);
-       if(!r.ok)throw Error();
-       const draft=cache.drafts.find(x=>x.id===job.id);
-       if(draft){delete draft.plan49;persist()}
-       tab49("plan")
-      }catch{cancel.disabled=false;cancel.textContent="Не удалось отменить. Обновите список."}
-     };box.append(cancel)
-    }
-   }
-  }else{
-   if(!result.published.length)empty("В истории TEAM пока нет публикаций.");
-   for(const entry of result.published.sort((a,b)=>b.at-a.at)){
-    const tag=entry.editable?"Редактировать":entry.editor?"Срок редактирования истёк":"Архив";
-    row(entry.editor?.title||entry.editor?.body.slice(0,64)||entry.title,date49(entry.at)+" · "+tag,entry.editable?()=>open49({...fresh(),...entry.editor},entry):null)
-   }
-  }
- }catch{if(n===historyVersion)empty("История недоступна. Обновите Apps Script до 4.9 и проверьте подключение MAX.")}
+const local52=at=>new Date(Number(at)+28800000).toISOString().slice(0,16);
+const today52=()=>local52(Date.now()).slice(0,10);
+const stamp52=day=>Date.parse(day+"T00:00:00Z");
+const iso52=ms=>new Date(ms).toISOString().slice(0,10);
+const shift52=(day,n)=>iso52(stamp52(day)+n*86400000);
+const format52=(day,options)=>new Date(stamp52(day)).toLocaleDateString("ru-RU",{...options,timeZone:"UTC"});
+const dow52=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+const states52={published:"Опубликовано",waiting:"Запланировано",sending:"Отправляется",failed:"Ошибка",unknown:"Проверьте канал",draft:"Черновик"};
+let selected52=today52(),data52=null,loaded52=0,loading52=false,error52="",filter52="all",preview52=[];
+const icons52={
+ calendar:"M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M8 14h1m3 0h1m3 0h1M8 17h1m3 0h1",
+ list:"M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11",
+ draft:"M14 4H5v16h14v-8M10 14l1-4 8-8 3 3-8 8z",
+ files:"M3 6h7l2 2h9v12H3z",copy:"M8 8h12v13H8zM4 16V4h12",
+ remove:"M3 6h18M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7",
+ left:"M15 5l-7 7 7 7",right:"M9 5l7 7-7 7",plus:"M5 12h14M12 5v14",
+ refresh:"M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-15-3M4 13a8 8 0 0 0 15 3"
+};
+const icon52=k=>'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons52[k]+'"/></svg>';
+function control52(action,icon,title,full=false){
+ return '<button data-do="'+action+'" title="'+e(title)+'" aria-label="'+e(title)+'">'+icon52[icon]+(full?e(title):"")+'</button>'
 }
+function clear52(){
+ historyVersion++;data52=null;loaded52=0;loading52=false;error52="";
+ if($("#pdrafts")&&!$("#editor49")?.open)tab49(currentTab)
+}
+window.addEventListener("mh-max-connected",clear52);
+window.addEventListener("mh-max-disconnected",clear52);
+function entries52(){
+ const rows=[],seen=new Set(),map=new Map(cache.drafts.map(x=>[x.id,x]));
+ for(const p of [...(data52?.published||[]),...(data52?.jobs||[])]){
+   if(seen.has(p.id)||!Number.isFinite(+p.at))continue;
+   seen.add(p.id);
+   const draft=map.get(p.id),content=p.editor||draft;
+   rows.push({id:p.id,state:p.run?"published":p.state,date:local52(p.at),title:content?.title||content?.body||p.title||"Публикация",content,p,draft});
+ }
+ for(const x of cache.drafts){
+   if(x.sent49||x.plan49||seen.has(x.id))continue;
+   rows.push({id:x.id,state:"draft",date:x.date||x.day52||"",title:x.title||x.body||"Без названия",content:x,draft:x})
+ }
+ return rows.sort((a,b)=>a.date.localeCompare(b.date))
+}
+function new52(day){
+ const draft=fresh();
+ if(day){
+   draft.day52=day;
+   if(day>today52())draft.date=day+"T10:00"
+ }
+ open49(draft)
+}
+async function tab49(tab,force=false){
+ currentTab=tab;
+ for(const b of root.querySelectorAll("[data-tab49]"))b.setAttribute("aria-pressed",String(b.dataset.tab49===tab));
+ const code=secret49(),fetchNow=code&&!loading52&&(force||Date.now()-loaded52>60000)&&!["files","draft"].includes(tab);
+ if(fetchNow){loading52=true;error52=""}
+ paint52();
+ if(!fetchNow)return;
+ const n=++historyVersion;
+ try{
+   const r=await maxCall("history",code);
+   if(n!==historyVersion||code!==secret49())return;
+   if(!Array.isArray(r?.published)||!Array.isArray(r.jobs))throw Error();
+   data52=r;loaded52=Date.now()
+ }catch{if(n===historyVersion)error52="Не удалось обновить историю MAX."}
+ finally{if(n===historyVersion){loading52=false;if(!$("#editor49")?.open)paint52()}}
+}
+function invalidate52(){
+ historyVersion++;loading52=false;loaded52=0
+}
+function calendar52(rows){
+ const groups=new Map();
+ for(const r of rows)if(r.date){
+   const day=r.date.slice(0,10);
+   if(!groups.has(day))groups.set(day,[]);
+   groups.get(day).push(r)
+ }
+ const first=selected52.slice(0,7)+"-01",date=new Date(stamp52(first)),offset=(date.getUTCDay()+6)%7;
+ date.setUTCMonth(date.getUTCMonth()+1);const count=Math.ceil((offset+(date-stamp52(first))/86400000)/7)*7;
+ const month=format52(first,{month:"long",year:"numeric"}),today=today52();
+ function cell(day,strip){
+   const items=groups.get(day)||[],num=Number(day.slice(-2)),active=day===selected52;
+   const classes=(active?" chosen":"")+(day===today?" today":"")+(day.slice(0,7)!==first.slice(0,7)?" outside":"");
+   const label=format52(day,{day:"numeric",month:"long"})+" · "+items.length;
+   let content="";
+   if(strip)content='<small>'+dow52[(new Date(stamp52(day)).getUTCDay()+6)%7]+'</small><b>'+num+'</b>'+(items.length?'<i>'+items.length+'</i>':'');
+   else content='<b>'+num+'</b>'+items.slice(0,3).map(r=>'<span class="chip52 '+r.state+'" title="'+e(states52[r.state]+" · "+r.title)+'">'+e(r.title)+'</span>').join("")+(items.length>3?'<small>+'+(items.length-3)+'</small>':'');
+   return '<button class="'+(strip?"tick52":"cell52")+classes+'" data-day="'+day+'" aria-label="'+label+'" aria-pressed="'+active+'">'+content+'</button>'
+ }
+ return '<section class="pane52"><div class="bar52"><strong>'+month[0].toUpperCase()+month.slice(1)+'</strong><div>'+control52("prev","left","Предыдущий месяц")+'<button data-do="today">Сегодня</button>'+control52("next","right","Следующий месяц")+'</div></div>'+
+ '<div class="grid52">'+dow52.map(x=>'<small>'+x+'</small>').join("")+Array.from({length:count},(_,i)=>cell(shift52(first,i-offset),false)).join("")+'</div><div class="legend52">'+["published","waiting","draft","failed"].map(k=>'<small><i class="chip52 '+k+'"></i>'+states52[k]+'</small>').join("")+'</div></section>'+
+ '<div class="strip52">'+control52("back","left","На неделю назад")+Array.from({length:13},(_,i)=>cell(shift52(selected52,i-6),true)).join("")+control52("forward","right","На неделю вперёд")+'</div>'
+}
+function release52(){preview52.forEach(url=>URL.revokeObjectURL(url));preview52=[]}
+function thumb52(node,f){
+ if(!node.isConnected||!f)return;
+ node.title=f.name;
+ if(!photo(f)){node.textContent=f.type==="video/mp4"?"Видео":"PDF";return}
+ const img=new Image(),url=URL.createObjectURL(f);preview52.push(url);img.alt=f.name;img.loading="lazy";img.src=url;node.replaceChildren(img)
+}
+async function library52(box){
+ const files=new Map();
+ for(const d of cache.drafts){
+   if(!box.isConnected||currentTab!=="files")return;
+   const list=asFiles(await media("get",null,d.id));
+   for(const f of list)files.set([f.name,f.lastModified,f.size].join("|"),f)
+ }
+ if(!box.isConnected||currentTab!=="files")return;
+ box.textContent=files.size?"":"Здесь появятся вложения, сохранённые в этом браузере.";
+ for(const f of files.values()){
+   const b=document.createElement("button");b.className="file52";
+   b.innerHTML='<span></span><b>'+e(f.name)+'</b><small>＋ Создать пост</small>';
+   box.append(b);thumb52(b.firstChild,f);
+   b.onclick=async()=>{b.disabled=true;try{const d=fresh();await media("put",f,d.id);cache.drafts.unshift(d);persist();open49(d)}catch{notify50("")("Не удалось добавить файл.","error")}finally{b.disabled=false}}
+ }
+}
+function paint52(){
+ const box=$("#pdrafts");if(!box)return;
+ release52();
+ box.onclick=null;
+ const calendar=currentTab==="calendar",list=currentTab==="list",all=entries52();
+ const rows=calendar?all.filter(x=>x.date.startsWith(selected52)):list?all.filter(x=>filter52==="all"||filter52===x.state).reverse():all.filter(x=>x.state==="draft").reverse();
+ const message=calendar||list?(!secret49()?"Для истории канала подключите MAX в настройках поста.":error52||(loading52?"Обновляем историю…":"")):"";
+ const status='<div class="sync52" role="status">'+e(message)+'</div>';
+ if(currentTab==="files"){
+   box.innerHTML='<div class="bar52"><strong>Мои файлы</strong><small>Вложения из этого браузера</small></div><div class="library52">Читаем файлы…</div>';
+   const library=box.lastChild;library52(library).catch(()=>library.textContent="Не удалось открыть хранилище браузера.");return
+ }
+ const title=calendar?format52(selected52,{day:"numeric",month:"long",year:"numeric"}):list?"Все публикации":"Черновики";
+ const filter='<select id="filter52" aria-label="Статус публикации">'+Object.entries({all:"Все статусы",...states52}).map(([k,v])=>option(k,v,filter52)).join("")+'</select>';
+ box.innerHTML=status+(calendar?calendar52(all):"")+'<div class="bar52"><strong>'+title+' <small> · '+rows.length+'</small></strong>'+(calendar?control52("create","plus","Добавить пост",true):list?filter:"")+'</div><div class="cards52"></div>';
+ if(list)$("#filter52").onchange=ev=>{filter52=ev.target.value;paint52()};
+ const cards=box.lastChild;
+ if(!rows.length)cards.innerHTML='<div class="empty52">'+(calendar?"На этот день пока нет постов.":list?"Публикаций с таким статусом пока нет.":"Сохранённых черновиков пока нет.")+'</div>';
+ rows.forEach((r,i)=>{
+   const {p,state,content}=r,card=document.createElement("article");
+   const canCancel=["waiting","failed"].includes(state),editable=state==="draft"||p?.editable||(canCancel&&r.draft);
+   const name=content?.title||r.title.slice(0,84),time=r.date?(calendar?r.date.slice(11):r.date.replace("T"," ")):"Без даты";
+   const body=content?.body||"",hasText=body&&body!==name;
+   card.className="card52";card.dataset.index=i;
+   card.innerHTML='<div class="thumb52">'+icon52("draft")+'</div><div class="text52"><div><span class="tag52 '+state+'">'+states52[state]+'</span><small>'+e(time)+'</small></div><b>'+e(name)+'</b>'+
+     (hasText?'<p>'+e(body)+'</p>':"")+(p?.error?'<small>'+e(p.error)+'</small>':"")+'</div>'+
+     '<div class="tools52">'+(editable?control52("edit","draft","Редактировать"):"")+(content?control52("copy","copy","Дублировать"):"")+
+     (canCancel?control52("cancel","remove",state==="failed"?"Снять с очереди":"Отменить публикацию"):state==="draft"||p?.removable?control52("remove","remove",p?"Удалить из MAX":"Удалить черновик"):"")+'</div>';
+   cards.append(card);
+   if(r.draft&&p?.media!==0)media("get",null,r.id).then(files=>thumb52(card.firstChild,asFiles(files)[0])).catch(()=>{});
+   if(hasText)card.querySelector("p").onclick=ev=>ev.currentTarget.classList.toggle("expanded")
+ });
+ box.onclick=async ev=>{
+   const b=ev.target.closest("button");if(!b||b.disabled)return;
+   const op=b.dataset.do;
+   if(b.dataset.day){selected52=b.dataset.day;paint52();return}
+   if(op==="create"){new52(selected52);return}
+   if(["prev","next","back","forward","today"].includes(op)){
+     const d=new Date(stamp52(selected52.slice(0,7)+"-01"));
+     d.setUTCMonth(d.getUTCMonth()+(op==="next"?1:-1));
+     selected52=op==="today"?today52():op==="back"||op==="forward"?shift52(selected52,op==="back"?-7:7):iso52(d);
+     paint52();return
+   }
+   const r=rows[b.closest("article")?.dataset.index];if(!r)return;
+   if(active50.has(r.id)||active50.has(r.p?.run))return notify50("")("Дождитесь окончания отправки.","error");
+   if(op==="edit"&&(!r.p||r.p.run))return r.p?open49({...fresh(),...r.content},r.p):open49(r.content);
+   b.disabled=true;
+   try{
+     if(op==="copy"){
+       const d={...fresh(),...structuredClone(r.content),id:fresh().id,date:"",day52:selected52};
+       delete d.sent49;delete d.plan49;
+       const files=await media("get",null,r.id);
+       if((r.p?.media??(r.p&&!files?1:0))>asFiles(files).length&&!confirm("Часть вложений недоступна на этом устройстве. Создать копию с доступными файлами?"))return;
+       if(files&&r.p?.media!==0)await media("put",files,d.id);
+       cache.drafts.unshift(d);persist();open49(d);return
+     }
+     if(op==="cancel"||op==="edit"){
+       if(op==="edit"&&!confirm("Снять пост с очереди и открыть черновик? После правок его нужно запланировать заново."))return;
+       if(op==="cancel"&&!confirm("Снять «"+r.title.slice(0,60)+"» с очереди MAX?"))return;
+       const res=await maxCall("cancel",secret49(),r.id);if(!res.ok)throw Error();
+       if(r.draft){delete r.draft.plan49;persist()}
+       data52.jobs=data52.jobs.filter(x=>x.id!==r.id);
+       if(op==="edit"){open49(r.draft);return}
+     }else if(op==="remove"&&r.p){
+       if(!confirm("Удалить пост «"+r.title.slice(0,60)+"» из канала MAX у всех подписчиков? Отменить удаление нельзя."))return;
+       const res=await maxCall("remove52",secret49(),r.p.run,r.p.rev);
+       if(!res?.ok)throw Error();
+       data52.published=data52.published.filter(x=>x.run!==r.p.run)
+     }else if(op==="remove"){
+       if(!confirm("Удалить черновик «"+r.title.slice(0,60)+"» и его локальные вложения?"))return;
+       await media("delete",null,r.id);
+       cache.drafts=cache.drafts.filter(x=>x.id!==r.id);persist()
+     }
+     paint52()
+   }catch{notify50("")("Действие не подтверждено. Обновите список перед повтором.","error")}finally{b.disabled=false}
+ }
+}
+
 function render(visible=false){
  const list50=visible&&$("#pdrafts");
  revision++;
  root.innerHTML=`<div class="ped">
-<div class="ptop"><div class="ptabs"><button data-tab49="draft">Черновики</button><button data-tab49="plan">Запланированные</button><button data-tab49="published">Опубликованные</button></div><button id="pnew">＋ Новый пост</button></div>
-<small id="notice49" role="status"></small><div id="pdrafts" class="pcard"></div>
+<div class="head52"><div class="tabs52">${Object.entries({calendar:"Календарь",list:"Список",draft:"Черновики",files:"Мои файлы"}).map(([k,v])=>'<button data-tab49="'+k+'">'+icon52(k)+v+'</button>').join("")}</div><div class="tools52"><small>Иркутск · UTC+8</small>${control52("sync","refresh","Обновить")}<button id="pnew">${icon52("plus")}Создать пост</button></div></div>
+<div id="pdrafts"></div>
 <dialog id="editor49"><div class="editorTitle"><b>${editing?"Редактировать пост":"Создать пост"}</b><button id="exit49" aria-label="Закрыть">×</button></div>
 <div class="pcard" id="pform">
 ${field("title","Название для команды",'maxlength="90" placeholder="В канал не попадёт"')}
@@ -336,7 +481,8 @@ ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" pla
  for(const tab of root.querySelectorAll("[data-tab49]"))tab.onclick=()=>tab49(tab.dataset.tab49);
  $("#exit49").onclick=$("#dismiss49").onclick=()=>$("#editor49").close();
  $("#editor49").onclose=()=>{$("#pview").querySelector("video")?.pause();tab49(currentTab)};
- $("#pnew").onclick=()=>open49(fresh());
+ $("#pnew").onclick=()=>new52(currentTab==="calendar"?selected52:today52());
+ $('[data-do="sync"]').onclick=()=>tab49(currentTab,true);
  function plan(later){
  laterMode=later&&!editing;$("#ppublish").textContent=label49();
  $("#pnow").setAttribute("aria-pressed",!later);$("#plater").setAttribute("aria-pressed",later);$("#pdate").hidden=!later;
@@ -531,5 +677,5 @@ function preview(){
  };$("#pkeys").append(btn)
  })
 }
-return ()=>{render();tab49("draft")};
+return ()=>{if($("#editor49")?.open)return;render();tab49(currentTab)};
 };
