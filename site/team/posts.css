@@ -92,3 +92,10 @@ body:has(#editor49[open]){overflow:hidden}
  #posts #ppublish{flex:1}
  #posts #editor49 .ptop{flex-wrap:wrap}
 }
+
+#max50{position:fixed;z-index:100000;inset:auto 16px max(20px,env(safe-area-inset-bottom)) auto;display:grid;gap:8px;width:min(380px,calc(100vw - 32px));pointer-events:none}
+#max50>div{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:13px 15px;border-radius:14px;color:#fff;box-shadow:0 6px 26px #001c3040;background:#234358;font:500 14px/1.45 system-ui;overflow-wrap:anywhere}
+#max50>div[data-state=ok]{background:#00636a}
+#max50>div[data-state=error]{background:#8c3834}
+#max50 button{margin-left:auto;background:none;color:inherit;font-size:21px;padding:0 4px;cursor:pointer;border:none}
+#max50 button[hidden]{display:none}

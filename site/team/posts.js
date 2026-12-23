@@ -55,7 +55,7 @@ function mountSelf35(){
    if(!pending)return;
    localStorage.setItem(pendingKey(),JSON.stringify({endpoint:pending.endpoint,item:{id:pending.item.id,action:pending.item.action,request:pending.item.request}}));
  }
- function clearPending(){localStorage.removeItem(pendingKey());pending=null}
+
  pin.value=sessionStorage.getItem("mh41_pair")||"";
  const finish=(message)=>{busy=false;btn.disabled=false;$("#pselfCancel").disabled=false;status.textContent=message};
  $("#pselfCancel").onclick=()=>dialog.close();
@@ -113,70 +113,129 @@ function mountSelf35(){
      $("#pselfRecipient").textContent="Канал «Маклер.Хаб»"+(laterMode?" · "+model.date.replace("T"," ")+" · Иркутск":"");
    }
  }
- function sendHosted(payload,checking){
-   status.textContent=checking?"Проверяем результат…":mode==="channel"?"Публикуем в MAX…":"Отправляем в MAX…";
-   maxCall((payload.item.schedule||payload.item.editRun)?"write49":"publish",payload.secret,JSON.stringify(payload.item),checking===true).then(result=>{
-     if(!dialog.isConnected)return;
-     if(!result||result.request!==payload.item.request){
-       finish("Ответ сервера не подтверждён. Проверьте MAX.");return;
-     }
-     finish(String(result.message||""));
-     if(result.state==="ok"){clearPending();info(checking?"MAX принял предыдущее сообщение. Повторно не отправляли.":result.message);dialog.close();if(mode==="channel"){completed49(payload.item,result.message);return}}
-     else if(checking&&["unknown","not_found"].includes(result.state)){
-       clearPending();status.textContent="Доставка не подтверждена. Проверьте чат MAX перед повторной отправкой.";
-     }
-     else if(result.state==="error"||result.state==="not_found"){clearPending()}
-     updatePublishControls();
-   }).catch(err=>{
-     if(!dialog.isConnected)return;
-     finish((err.message.includes("Apps Script")||err.message.includes("код")?err.message:"Связь с MAX не подтверждена.")+" Проверьте MAX перед повтором.");
-     updatePublishControls();
-   });
- }
- btn.onclick=async()=>{
+ btn.onclick=()=>{
    if(busy)return;
-   if(mode==="self"&&(pending=loadPending())){
-     try{
-       const cfg=settings();
-       busy=true;btn.disabled=true;$("#pselfCancel").disabled=true;
-       sendHosted({...cfg,item:pending.item},true);
-     }catch(err){finish(err.message)}
-     return;
-   }
-   busy=true;btn.disabled=true;$("#pselfCancel").disabled=true;status.textContent="Подготовка…";
+   const key=editing?.run||model.id;
+   if(active50.has(key)){status.textContent="Эта отправка уже выполняется.";return}
+   busy=true;btn.disabled=true;
    try{
-     const cfg=settings();
-     const files=album.slice();
+     const cfg=settings(), files=album.slice();
      if(files.length>limit()||bytesOf(files)>totalBytes)throw Error("Проверьте количество и объём вложений.");
-     // Старые обработчики могут пропустить неизвестные поля. Проверяем только самую новую нужную возможность.
-     const required=model.buttons.some(b=>b.key==="comments")?46:files.length>1?45:model.buttons.some(b=>auto(b.key))?44:0;
-     if(required>supported){
-       const method={44:"forms",45:"album",46:"comments46"}[required];
-       if(await maxCall(method,cfg.secret)!==true)throw Error("Обновите Apps Script и проверьте подключение MAX.");
-       supported=required;
+     const prior=mode==="self"&&loadPending();
+     const item=prior?prior.item:structuredClone({id:model.id,title:model.title,city:model.city,project:model.project,developer:model.developer,body:model.body,erid:model.erid,buttons:model.buttons,request:crypto.randomUUID(),action:mode});
+     if(!prior){
+       if(mode==="channel"&&laterMode)item.schedule=Date.parse(model.date+":00+08:00");
+       if(editing){item.editRun=editing.run;item.rev49=editing.rev;item.keepMedia=!!editing.media&&!files.length}
      }
-     const item={id:model.id,title:model.title,city:model.city,project:model.project,body:model.body,erid:model.erid,buttons:model.buttons,request:crypto.randomUUID(),action:mode};
-     item.developer=model.developer;
-     if(mode==="channel"&&laterMode)item.schedule=Date.parse(model.date+":00+08:00");
-     if(editing){item.editRun=editing.run;item.rev49=editing.rev;item.keepMedia=!!editing.media&&!files.length}
-     const uploads=[];
-     for(const f of files){
-       const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=()=>reject(Error("Не удалось прочесть файл."));r.readAsDataURL(f)});
-       uploads.push({name:f.name,type:f.type,data})
+     const job={key,item,files,edit:editing&&structuredClone(editing),draft:editing&&structuredClone(model),secret:cfg.secret,checking:!!prior,storage:pendingKey(),title:(model.title||model.body||"Пост").trim().slice(0,36)};
+     if(!prior){pending={...cfg,item};remember()}
+     if(!editing&&files.length)recent50={id:model.id,files};
+     active50.add(key);
+     dialog.close();
+     if(!editing||mode==="channel"){
+       if(currentTab!=="draft")$("#editor49").onclose=()=>$("#pview").querySelector("video")?.pause();
+       $("#editor49").close();
      }
-     if(uploads.length===1)item.file=uploads[0];else if(uploads.length)item.files=uploads;
-     pending={...cfg,item};
-     remember();
-     sendHosted(pending,false);
+     else{busy=false;btn.disabled=false}
+     execute50(job);
    }catch(err){finish(err.message)}
  }
 }
 let supported=0,pendingMedia=false;
+let recent50=null;
+const recover50=new Map();
+const active50=new Set(),prepared50=new WeakMap();
+window.addEventListener("beforeunload",ev=>{if(active50.size){ev.preventDefault();ev.returnValue=""}});
+window.addEventListener("mh-max-disconnected",()=>{supported=0});
+function encode50(file){
+ if(!prepared50.has(file)){
+   const task=new Promise((ok,fail)=>{
+     const r=new FileReader();
+     r.onload=()=>ok({name:file.name,type:file.type,data:String(r.result).split(",")[1]});
+     r.onerror=r.onabort=()=>fail(Error("Не удалось прочитать вложение."));
+     r.readAsDataURL(file);
+   });
+   prepared50.set(file,task);
+   task.catch(()=>prepared50.delete(file));
+ }
+ return prepared50.get(file)
+}
+function notify50(title){
+ let stack=document.getElementById("max50");
+ if(!stack){
+   stack=document.createElement("div");stack.id="max50";stack.setAttribute("aria-live","polite");
+   document.body.append(stack);
+ }
+ const box=document.createElement("div"),text=document.createElement("span"),close=document.createElement("button");
+ close.textContent="×";close.setAttribute("aria-label","Закрыть уведомление");close.hidden=true;
+ close.onclick=()=>box.remove();box.append(text,close);stack.append(box);
+ return (msg,state="waiting")=>{
+   box.dataset.state=state;text.textContent=(title?title+" · ":"")+msg;
+   close.hidden=state==="waiting";
+   if(state==="ok")setTimeout(()=>box.remove(),6500)
+ }
+}
+async function execute50(job){
+ const {key,item,files,secret,checking,storage,title}=job;
+ const tell=notify50(title);
+ const personal=item.action==="self";
+ if(job.edit&&!personal)recover50.set(key,{draft:job.draft,rev:job.edit.rev,files,media:job.edit.media});
+ tell(checking?"Уточняем статус в MAX…":item.schedule?"Сохраняем в очереди…":personal?"Отправляем вам в MAX…":item.editRun?"Обновляем пост…":"Публикуем в MAX…");
+ let started=false;
+ function forget(){
+   try{if(JSON.parse(localStorage.getItem(storage))?.item?.request===item.request)localStorage.removeItem(storage)}catch{}
+ }
+ try{
+   if(!checking){
+     const required=item.buttons.some(b=>b.key==="comments")?46:files.length>1?45:item.buttons.some(b=>auto(b.key))?44:0;
+     const check=async()=>{
+       if(required<=supported)return;
+       const method={44:"forms",45:"album",46:"comments46"}[required];
+       if(await maxCall(method,secret)!==true)throw Error("Обновите Apps Script и проверьте подключение MAX.");
+       supported=Math.max(supported,required)
+     };
+     const [uploads]=await Promise.all([Promise.all(files.map(encode50)),check()]);
+     if(uploads.length===1)item.file=uploads[0];else if(uploads.length)item.files=uploads;
+     if(secret49()!==secret)throw Error("Подключение MAX изменилось.")
+   }
+   const data=JSON.stringify(item);
+   started=true;
+   const result=await maxCall((item.schedule||item.editRun)?"write49":"publish",secret,data,checking);
+   if(!result||result.request!==item.request)throw Error();
+   if(result.state==="ok"){
+     recover50.delete(key);forget();
+     if(!personal){
+       const draft=cache.drafts.find(x=>x.id===item.id);
+       if(draft){
+         if(item.schedule)draft.plan49=true;
+         else{draft.sent49=true;delete draft.plan49}
+         persist()
+       }
+     }
+     const message=checking?"Предыдущая отправка подтверждена. Повтора не было.":item.schedule?"Запланировано на "+date49(item.schedule)+" · Иркутск":personal?"Отправлено вам в MAX":item.editRun?"Пост обновлён в MAX":"Опубликовано в MAX";
+     tell(message,"ok");
+     if(!personal&&!$("#editor49")?.open&&$("#pdrafts")&&root.getClientRects().length)tab49(currentTab);
+     return
+   }
+   if(["error","not_found"].includes(result.state)||(checking&&result.state==="unknown"))forget();
+   tell(result.message||"Нет подтверждения. Проверьте MAX перед повтором.","error")
+ }catch(err){
+   if(!started&&!checking)forget();
+   tell(!started?(err.message||"Не удалось подготовить пост."):(item.schedule?"Проверьте вкладку «Запланированные» перед повтором.":"Нет подтверждения. Проверьте "+(personal?"личный чат":"канал")+" MAX перед повтором."),"error")
+ }finally{active50.delete(key)}
+}
 let currentTab="draft",historyVersion=0,editing=null,laterMode=false;
 const secret49=()=>sessionStorage.getItem("mh41_pair")||"";
 const date49=at=>new Date(at).toLocaleString("ru-RU",{timeZone:"Asia/Irkutsk",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 const label49=()=>editing?"Сохранить и обновить в канале":laterMode?"Запланировать":"Опубликовать";
 function open49(draft,entry=null){
+ if(active50.has(entry?.run||draft.id)){notify50("")("Отправка уже выполняется.","ok");return}
+ const saved=entry&&recover50.get(entry.run);
+ if(saved&&saved.rev===entry.rev&&confirm("Вернуть последние несохранённые изменения?")){
+   editing={...entry,media:saved.media};model=structuredClone(saved.draft);
+   render(true);paintMedia(saved.files);$("#editor49").showModal();return
+ }
+ if(entry)recover50.delete(entry.run);
  editing=entry;model=structuredClone(draft);
  render(true);$("#editor49").showModal();$("#editor49").scrollTop=0;
 }
@@ -235,17 +294,8 @@ async function tab49(tab){
   }
  }catch{if(n===historyVersion)empty("История недоступна. Обновите Apps Script до 4.9 и проверьте подключение MAX.")}
 }
-function completed49(item,message){
- const draft=cache.drafts.find(x=>x.id===item.id);
- if(draft){
-  if(item.schedule)draft.plan49=true;
-  else{draft.sent49=true;delete draft.plan49}
-  persist()
- }
- currentTab=item.schedule?"plan":"published";$("#editor49").close();$("#notice49").textContent=message;
-}
-
 function render(visible=false){
+ const list50=visible&&$("#pdrafts");
  revision++;
  root.innerHTML=`<div class="ped">
 <div class="ptop"><div class="ptabs"><button data-tab49="draft">Черновики</button><button data-tab49="plan">Запланированные</button><button data-tab49="published">Опубликованные</button></div><button id="pnew">＋ Новый пост</button></div>
@@ -278,6 +328,10 @@ ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" pla
 <button id="pselfForget">Забыть подключение</button></details>
 <p role="status" id="pselfStatus"></p>
 <div class="pactions"><button id="pselfCancel">Отмена</button><button id="pselfGo" class="pmain">Отправить себе</button></div></dialog></div>`;
+ if(list50){
+   $("#pdrafts").replaceWith(list50);
+   for(const b of root.querySelectorAll("[data-tab49]"))b.setAttribute("aria-pressed",String(b.dataset.tab49===currentTab));
+ }
  mountSelf35();
  for(const tab of root.querySelectorAll("[data-tab49]"))tab.onclick=()=>tab49(tab.dataset.tab49);
  $("#exit49").onclick=$("#dismiss49").onclick=()=>$("#editor49").close();
@@ -332,7 +386,25 @@ ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" pla
   }
   return
  }
- media("get").then(f=>{if(revision===ver)paintMedia(f)}).catch(()=>{if(revision===ver)info("Хранилище вложений недоступно.")}).finally(()=>{if(revision===ver)pendingMedia=false})
+ media("get").then(async f=>{
+   if(revision!==ver)return;
+   const originals=asFiles(f);
+   const reuse=recent50?.id===model.id&&recent50.files.length===originals.length&&originals.every((x,i)=>{
+     const prev=recent50.files[i];return x.name===prev.name&&x.type===prev.type&&x.size===prev.size&&x.lastModified===prev.lastModified
+   });
+   const prev=reuse&&recent50.files;
+   if(prev){
+     for(let i=0;i<prev.length;i++){
+       const [a,b]=await Promise.all([originals[i].arrayBuffer(),prev[i].arrayBuffer()]);
+       const bytes=new Uint8Array(b);
+       if(new Uint8Array(a).some((v,j)=>v!==bytes[j])){
+         if(revision===ver)paintMedia(f);
+         return
+       }
+     }
+   }
+   if(revision===ver)paintMedia(prev||f)
+ }).catch(()=>{if(revision===ver)info("Хранилище вложений недоступно.")}).finally(()=>{if(revision===ver)pendingMedia=false})
 }
 const totalBytes=8*1024*1024;
 const asFiles=value=>Array.isArray(value)?value:value?[value]:[];
@@ -344,8 +416,8 @@ async function compress(file,budget){
  if(!file.size||!photo(file))throw Error("Выберите непустые JPG, PNG или WebP.");
  const img=await createImageBitmap(file);
  try{
-  let ratio=Math.min(1,2400/Math.max(img.width,img.height));
-  if(ratio===1&&file.size<=budget)return file;
+  let ratio=Math.min(1,2048/Math.max(img.width,img.height));
+  if(ratio===1&&file.size<=budget&&(file.type!=="image/jpeg"||file.size<600*1024))return file;
   const canvas=document.createElement("canvas");
   for(let pass=0;pass<7;pass++){
    canvas.width=Math.max(1,Math.round(img.width*ratio));
@@ -354,6 +426,7 @@ async function compress(file,budget){
    ctx.drawImage(img,0,0,canvas.width,canvas.height);
    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",pass===0 ? .89 : pass===1 ? .82 : .78));
    if(!blob)break;
+   if(file.size<=budget&&blob.size>=file.size)return file;
    if(blob.size<=budget)return new File([blob],file.name.replace(/\.[^.]*$/,"")+".jpg",{type:"image/jpeg"});
    ratio*=Math.min(.9,Math.sqrt(budget/blob.size)*.98);
   }
@@ -361,6 +434,7 @@ async function compress(file,budget){
  }finally{img.close()}
 }
 async function storeAlbum(list,adding=false){
+ recent50=null;
  if(pendingMedia)return info("Дождитесь сохранения вложений.");
  const ver=revision;
  pendingMedia=true;
@@ -395,6 +469,7 @@ function paintMedia(value){
  urls.forEach(u=>URL.revokeObjectURL(u));urls=[];dragIndex=null;album=asFiles(value);
  const badge=$("#pattached"),node=$("#pmedia");badge.replaceChildren();node.replaceChildren();
  if(!album.length)return;
+ if(album.every(photo))album.forEach(f=>encode50(f).catch(()=>{}));
  const grid=document.createElement("div");grid.className="albumGrid";
  if(photo(album[0])){
   const title=document.createElement("small");
