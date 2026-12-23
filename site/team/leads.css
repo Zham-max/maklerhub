@@ -16,7 +16,7 @@
 #leads tr[data-lid]{cursor:pointer}#leads tbody tr:hover{background:var(--tint)}#leads td button{padding:0;background:none;border:none;text-align:left}
 #leads small.llate,#leadEditor [role=alert]{color:#e46164}
 .lbadge{white-space:nowrap}.lbadge:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--lc)}
-.lboard{display:flex;gap:10px;min-height:320px}.lcol{flex:0 0 235px;border-top:3px solid var(--lc);padding:12px}
+.lboard{display:flex;gap:10px;align-items:stretch;min-height:max(440px,calc(100dvh - var(--lead-board-top,320px) - 24px))}.lcol{flex:0 0 235px;border-top:3px solid var(--lc);padding:12px}
 #leads .lcol button{display:block;margin:12px 0;width:100%;text-align:left;background:var(--bg);font-weight:400;cursor:grab;white-space:normal}
 .lcol hr{border:0;border-top:1px solid var(--line)}
 #leadEditor{width:min(620px,95vw);max-height:90dvh;padding:22px;margin:auto;overflow:auto}
@@ -33,3 +33,7 @@
 #leads .lstats strong{color:var(--ink)}
 #leads .lcol button{overflow-wrap:anywhere}
 @media(max-width:680px){#leads .lcol{flex-basis:78%;scroll-snap-align:start}#larea{scroll-snap-type:x proximity}}
+
+#leadEditor .lactions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+#leadEditor button.ldanger{color:#e46164;border-color:#e4616488;background:transparent}
+#leads .lcol button[aria-busy=true]{cursor:wait;opacity:.72}

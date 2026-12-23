@@ -16,7 +16,9 @@ input:focus,textarea:focus{outline:3px solid #025f6b22;border-color:#025f6b}
 button{cursor:pointer;background:#025f6b;color:white;border:0;font-weight:650;min-height:48px}
 button:disabled{opacity:.65;cursor:wait}
 .phone,.agree{display:flex;align-items:center;gap:8px}
-#contact{width:auto;white-space:nowrap;background:#e3f1f1;color:#014c56;font-size:14px}
+.phone{align-items:stretch;min-width:0}
+#phone{flex:1 1 0;width:0;min-width:0;min-height:48px}
+#contact{flex:0 0 auto;width:auto;min-width:max-content;white-space:nowrap;padding:0 10px;background:#e3f1f1;color:#014c56;font-size:14px}
 .agree{margin:18px 0;align-items:flex-start;cursor:pointer}
 #consent{width:20px;height:20px;flex:none;margin:0;accent-color:#025f6b}
 a{color:#025f6b}

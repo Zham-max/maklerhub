@@ -6,7 +6,31 @@ let board=true;
 
 let syncMessage="MAX · ожидание синхронизации";
 let syncing=false,lastAttempt=0,revision48=null;
-const editingKeys=new Set();
+const editingKeys=new Set(),deletedKeys=new Set();
+let mutationVersion=0;
+function removeLeadTask(id){
+ const tasks=state().tasks;
+ const kept=tasks.filter(task=>task.leadId!==id);
+ if(kept.length===tasks.length)return false;
+ tasks.splice(0,tasks.length,...kept);
+ return true;
+}
+function applyDeletedKeys(keys){
+ let changed=false,taskChanged=false;
+ for(const key of keys){
+   deletedKeys.add(key);
+   const id=maxId(key);
+   const index=rows().findIndex(row=>row.serverKey===key);
+   if(index!==-1){
+     taskChanged=removeLeadTask(rows()[index].id)||taskChanged;
+     rows().splice(index,1);
+     changed=true;
+   }
+   taskChanged=removeLeadTask(id)||taskChanged;
+ }
+ if(taskChanged)saveTeam();
+ return changed;
+}
 function showSync(message){
  syncMessage=message;
  const node=root.querySelector("#lmaxStatus");if(node)node.textContent=message;
@@ -24,7 +48,7 @@ function applyLiveRows(list){
  if(!list.length)return false;
  const byKey=new Map(rows().map(x=>[x.serverKey,x])),byEvent=new Map(rows().map(x=>[x.eventKey,x]));
  for(let live of list){
-   if(!live||!live.key||!live.fields||!Number.isSafeInteger(live.revision))continue;
+   if(!live||!live.key||deletedKeys.has(live.key)||!live.fields||!Number.isSafeInteger(live.revision))continue;
    const old=byKey.get(live.key)||byEvent.get(live.eventKey);
    if(old&&Number.isSafeInteger(old.serverRev)&&old.serverRev>=live.revision)continue;
    if(!old&&(!state().team.some(m=>m.id===live.fields.owner))){
@@ -44,13 +68,15 @@ async function syncLive(force=false){
  const secret=pair();
  if(!secret){showSync("Подключите MAX в разделе «Публикации MAX» → «Дополнительные настройки»");return}
  if(!force&&Date.now()-lastAttempt<20000)return;
- syncing=true;lastAttempt=Date.now();
+ syncing=true;lastAttempt=Date.now();const requestVersion=mutationVersion;
  try{
    const result=await rpcLead("list",secret,revision48);
    if(!result||!Array.isArray(result.leads))throw Error("Invalid result");
    // Не подменяем карточки, пока сотрудник заполняет форму.
-   if(secret!==pair()||dlg.open||editingKeys.size)return;
-   const changed=applyLiveRows(result.leads);revision48=result.rev||null;
+   if(secret!==pair()||dlg.open||editingKeys.size||requestVersion!==mutationVersion)return;
+   const removed=applyDeletedKeys(Array.isArray(result.deleted)?result.deleted:[]);
+   const changed=applyLiveRows(result.leads)||removed;
+   revision48=result.rev||null;
    const stamp=new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Irkutsk"});
    const stale=!result.lastPoll||Date.now()-result.lastPoll>20*60000;
    showSync("MAX · "+(stale?"проверьте обработчик событий":"синхронизировано")+" · "+stamp);
@@ -76,7 +102,7 @@ function sv(){
  saveTeam();
 }
 window.addEventListener("mh-max-disconnected",()=>{
- revision48=null;cards=cards.filter(x=>!x.serverKey);dlg.close();dlg.replaceChildren();if(!root.hidden)render();else root.replaceChildren();
+ revision48=null;mutationVersion++;deletedKeys.clear();cards=cards.filter(x=>!x.serverKey);dlg.close();dlg.replaceChildren();if(!root.hidden)render();else root.replaceChildren();
 });
 const rows=()=>cards,members=()=>state().team.map(m=>[m.id,m.name]);
 const options=(list,v)=>list.map(a=>{const [id,label]=Array.isArray(a)?a:[a,a];return '<option value="'+e(id)+'" '+(id===v?'selected':'')+'>'+e(label)+'</option>'}).join('');
@@ -96,21 +122,34 @@ function syncTask(x,old){
    return true;
  }
 }
-async function commit(x,old,note){
+async function commit(x,old,note,optimistic=false){
  if(old?.serverKey){
    const key=old.serverKey;
    if(editingKeys.has(key))return false;
    const values=Object.fromEntries(Object.keys(fields).map(k=>[k,x[k]]));
-   editingKeys.add(key);
+   const secret=pair();
+   editingKeys.add(key);mutationVersion++;
+   if(optimistic){rows()[rows().indexOf(old)]=x;content();showSync("MAX · сохраняем новый статус…")}
+   const restore=()=>{
+     const index=rows().findIndex(row=>row.serverKey===key);
+     if(optimistic&&index!==-1)rows()[index]=old;
+   };
    try{
-     const result=await rpcLead("update",pair(),key,old.serverRev,values,note||"");
+     const result=await rpcLead("update",secret,key,old.serverRev,values,note||"");
+     if(secret!==pair())return false;
+     restore();
      if(!result||!result.row)throw Error("Missing response");
-     applyLiveRows([result.row]);render();
+     applyLiveRows([result.row]);
      if(!result.ok){showSync(result.message||"Карточку уже обновили. Откройте её заново.");return false}
      showSync("MAX · карточка сохранена в общей очереди");
      return true;
-   }catch(_){showSync("MAX · не удалось сохранить карточку. Повторите позже.");return false}
-   finally{editingKeys.delete(key)}
+   }catch(_){
+     if(secret===pair()){restore();revision48=null;showSync("MAX · не удалось сохранить карточку. Повторите позже.")}
+     return false;
+   }finally{
+     editingKeys.delete(key);
+     if(secret===pair()&&!root.hidden)render();
+   }
  }
 
  const changes=old?Object.keys(fields).filter(k=>x[k]!==old[k]).map(k=>fields[k]+" → "+(k==="owner"?nm(x[k]):x[k]||"—")):["Новая заявка · "+x.stage+" · "+nm(x.owner)];
@@ -121,15 +160,58 @@ async function commit(x,old,note){
  syncTask(x,old);
  sv();render();return true;
 }
+async function deleteLead(old){
+ if(!old||!rows().includes(old))return false;
+ if(!old.serverKey){
+   rows().splice(rows().indexOf(old),1);
+   removeLeadTask(old.id);sv();render();return true;
+ }
+ const key=old.serverKey,secret=pair();
+ if(!secret||editingKeys.has(key))return false;
+ editingKeys.add(key);mutationVersion++;
+ showSync("MAX · удаляем лид…");
+ try{
+   const result=await rpcLead("delete",secret,key,old.serverRev);
+   if(secret!==pair())return false;
+   if(!result?.ok){
+     if(result?.row)applyLiveRows([result.row]);
+     showSync(result?.message||"MAX · не удалось удалить лид. Повторите позже.");
+     return false;
+   }
+   applyDeletedKeys([key]);revision48=null;
+   showSync("MAX · лид удалён");
+   return true;
+ }catch(error){
+   if(secret===pair()){
+     revision48=null;
+     showSync(error.message==="Неизвестная операция."?"Для удаления лидов MAX требуется обновление серверного скрипта.":"MAX · не удалось удалить лид. Повторите позже.");
+   }
+   return false;
+ }finally{
+   editingKeys.delete(key);
+   if(secret===pair()&&!root.hidden)render();
+ }
+}
 const fields={name:"Риелтор или код",contact:"Контакт",city:"Город",project:"ЖК",kind:"Направление",source:"Источник",owner:"Ответственный",stage:"Статус",action:"Следующий шаг",deadline:"Срок · Иркутск"};
 function edit(old,move){
+ if(old?.serverKey&&editingKeys.has(old.serverKey))return;
  const x=old||{city:filters.city||cities[0],project:filters.project||"",kind:kinds[0],owner:filters.owner||members()[0]?.[0],source:filters.source||sources[0],stage:stages[0],deadline:due(),action:"Связаться с риелтором"};
  const lists={city:cities,kind:kinds,source:sources,owner:members(),stage:stages};
  dlg.innerHTML='<form><header><strong>'+(old?'Лид №'+old.id:'Новая заявка')+'</strong><button type="button" aria-label="Закрыть">×</button></header><div class="lgrid">'+Object.entries(fields).map(([k,title])=>{
  const value=k==="stage"&&move?move:x[k]||"";
- return '<label>'+title+(lists[k]?'<select required name="'+k+'">'+options(lists[k],value)+'</select>':'<input name="'+k+'" type="'+(k==="deadline"?'datetime-local':'text')+'" maxlength="110" '+(['contact','project'].includes(k)?'':'required')+' value="'+e(value)+'">')+'</label>'}).join("")+'</div><label>Комментарий<textarea rows="2" name="note" maxlength="800"></textarea></label><p class="lsub">'+(old?.serverKey?"Карточка доступна через MAX.":"Ручная карточка хранится в этом браузере.")+' Задача видна команде. При регистрации в RedCat задача закроется.</p><button class="lprimary">Сохранить</button><div role="alert"></div></form>'+(old?'<h3>История взаимодействий</h3>'+old.history.map(h=>'<p class="lhist"><small>'+fmt(h.at)+'</small><br>'+e(h.text)+'</p>').join(''):'');
+ return '<label>'+title+(lists[k]?'<select required name="'+k+'">'+options(lists[k],value)+'</select>':'<input name="'+k+'" type="'+(k==="deadline"?'datetime-local':'text')+'" maxlength="110" '+(['contact','project'].includes(k)?'':'required')+' value="'+e(value)+'">')+'</label>'}).join("")+'</div><label>Комментарий<textarea rows="2" name="note" maxlength="800"></textarea></label><p class="lsub">'+(old?.serverKey?"Карточка доступна через MAX.":"Ручная карточка хранится в этом браузере.")+' Задача видна команде. При регистрации в RedCat задача закроется.</p><div class="lactions"><button class="lprimary">Сохранить</button>'+(old?'<button type="button" class="ldanger" id="ldelete">Удалить лид</button>':'')+'</div><div role="alert"></div></form>'+(old?'<h3>История взаимодействий</h3>'+old.history.map(h=>'<p class="lhist"><small>'+fmt(h.at)+'</small><br>'+e(h.text)+'</p>').join(''):'');
  const f=dlg.querySelector("form"),el=f.elements;
  f.querySelector("button").onclick=()=>dlg.close();
+ const remove=f.querySelector("#ldelete");
+ if(remove)remove.onclick=async()=>{
+   if(!confirm("Удалить лид №"+old.id+" и связанную задачу?"))return;
+   const submit=f.querySelector("button.lprimary");
+   remove.disabled=submit.disabled=true;
+   try{
+     if(await deleteLead(old))dlg.close();
+     else f.querySelector("[role=alert]").textContent=syncMessage;
+   }finally{remove.disabled=submit.disabled=false}
+ };
  if(!old)el.kind.onchange=()=>{const who=el.kind.value==="Бонус"?"al":"zh";if(members().some(([id])=>id===who))el.owner.value=who};
  f.onsubmit=async ev=>{
  ev.preventDefault();const error=m=>f.querySelector('[role=alert]').textContent=m;
@@ -154,6 +236,7 @@ function content(){
  root.querySelector("#lcount").textContent=data.length+" из "+rows().length;
  root.querySelectorAll(".lstats strong").forEach((n,i)=>n.textContent=data.filter(x=>x.stage===stages[i]).length);
  const area=root.querySelector("#larea");
+ area.style.setProperty("--lead-board-top",Math.round(area.getBoundingClientRect().top+window.scrollY)+"px");
  const badge=x=>'<span class="lbadge" style="--lc:'+colors[stages.indexOf(x.stage)]+'">'+e(x.stage)+'</span>';
  const line=x=>'<b>'+e(x.name)+'</b><small>№'+x.id+' · '+e(x.source)+' · '+e(x.kind)+(x.postTitle?' · '+e(x.postTitle):'')+'</small>';
  const place=x=>e(x.project||"ЖК не выбран")+'<small>'+e(x.city)+'</small>';
@@ -161,14 +244,14 @@ function content(){
  if(!board&&!data.length){area.innerHTML='<div class="lempty">Нет заявок по выбранным условиям</div>';return}
  area.innerHTML=board?'<div class="lboard">'+stages.map((s,i)=>{
  const items=data.filter(x=>x.stage===s);
- return '<div class="lcol" data-col="'+i+'" style="--lc:'+colors[i]+'"><b>'+s+' · '+items.length+'</b>'+items.map(x=>'<button draggable="true" data-lid="'+x.id+'">'+line(x)+'<hr>'+place(x)+'<p>'+next(x)+'</p>'+e(nm(x.owner))+'</button>').join("")+'</div>'}).join("")+'</div>':
+ return '<div class="lcol" data-col="'+i+'" style="--lc:'+colors[i]+'"><b>'+s+' · '+items.length+'</b>'+items.map(x=>'<button draggable="'+(!editingKeys.has(x.serverKey))+'" data-lid="'+x.id+'"'+(editingKeys.has(x.serverKey)?' aria-busy="true" title="Сохраняется…"':'')+'>'+line(x)+'<hr>'+place(x)+'<p>'+next(x)+'</p>'+e(nm(x.owner))+'</button>').join("")+'</div>'}).join("")+'</div>':
  '<table><thead><tr>'+["Риелтор","Объект","Ответственный","Статус","Следующий шаг"].map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+data.map(x=>'<tr data-lid="'+x.id+'"><td><button>'+line(x)+'</button></td><td>'+place(x)+'</td><td>'+e(nm(x.owner))+'</td><td>'+badge(x)+'</td><td>'+next(x)+'</td></tr>').join("")+'</tbody></table>';
  area.querySelectorAll("[data-lid]").forEach(b=>{
  const x=data.find(v=>v.id===+b.dataset.lid);b.onclick=()=>edit(x);
  b.ondragstart=ev=>ev.dataTransfer.setData("application/x-mh-lead",String(x.id))});
  area.querySelectorAll("[data-col]").forEach(b=>{
  b.ondragover=ev=>ev.preventDefault();
- b.ondrop=ev=>{ev.preventDefault();const x=data.find(v=>v.id===+ev.dataTransfer.getData("application/x-mh-lead")),stage=stages[b.dataset.col];if(!x||stage===x.stage)return;filters.stage="";commit({...x,stage},x,"")};
+ b.ondrop=ev=>{ev.preventDefault();const x=data.find(v=>v.id===+ev.dataTransfer.getData("application/x-mh-lead")),stage=stages[b.dataset.col];if(!x||stage===x.stage||editingKeys.has(x.serverKey))return;filters.stage="";commit({...x,stage},x,"",true)};
  });
 }
 function render(){
@@ -191,5 +274,9 @@ function render(){
  root.querySelectorAll("[aria-pressed]").forEach((b,i)=>b.onclick=()=>{board=!!i;render()});
  content()
 }
+window.addEventListener("resize",()=>{
+ const area=root.querySelector("#larea");
+ if(area&&!root.hidden)area.style.setProperty("--lead-board-top",Math.round(area.getBoundingClientRect().top+window.scrollY)+"px");
+});
 return render;
 };
