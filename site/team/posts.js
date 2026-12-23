@@ -100,7 +100,7 @@ function mountSelf35(){
      if(!/^mh35_[a-f0-9]{32}$/.test(secret)){
        $("#pselfSetup").hidden=false;$("#pselfSetup").open=true;throw Error("Укажите код mh35_pair.")
      }
-     sessionStorage.setItem("mh41_pair",secret);window.dispatchEvent(new Event("mh-max-connected"));
+     if(sessionStorage.getItem("mh41_pair")!==secret){sessionStorage.setItem("mh41_pair",secret);window.dispatchEvent(new Event("mh-max-connected"))}
    return {endpoint:"",secret};
  }
  function updatePublishControls(){
@@ -158,19 +158,14 @@ function mountSelf35(){
    busy=true;btn.disabled=true;$("#pselfCancel").disabled=true;status.textContent="Подготовка…";
    try{
      const cfg=settings();
-     if(model.buttons.some(b=>b.key==="comments")){
-       try{if(await maxCall("comments46",cfg.secret)!==true)throw Error()}
-       catch{throw Error("Для комментариев обновите Apps Script до 4.6 и проверьте подключение MAX.")}
-     }
-     if(model.buttons.some(b=>auto(b.key))){
-       try{if(await maxCall("forms",cfg.secret)!==true)throw Error()}
-       catch{throw Error("Для кнопок заявок подключите Apps Script 4.4 и проверьте код MAX.")}
-     }
-     const files=asFiles(await media("get"));
-     if(files.length!==album.length||files.length>limit()||bytesOf(files)>totalBytes)throw Error("Проверьте количество и объём вложений.");
-     if(files.length>1){
-       try{if(await maxCall("album",cfg.secret)!==true)throw Error()}
-       catch{throw Error("Для нескольких фото обновите Apps Script до 4.5 и проверьте подключение MAX.")}
+     const files=album.slice();
+     if(files.length>limit()||bytesOf(files)>totalBytes)throw Error("Проверьте количество и объём вложений.");
+     // Старые обработчики могут пропустить неизвестные поля. Проверяем только самую новую нужную возможность.
+     const required=model.buttons.some(b=>b.key==="comments")?46:files.length>1?45:model.buttons.some(b=>auto(b.key))?44:0;
+     if(required>supported){
+       const method={44:"forms",45:"album",46:"comments46"}[required];
+       if(await maxCall(method,cfg.secret)!==true)throw Error("Обновите Apps Script и проверьте подключение MAX.");
+       supported=required;
      }
      const item={id:model.id,title:model.title,city:model.city,project:model.project,body:model.body,erid:model.erid,buttons:model.buttons,request:crypto.randomUUID(),action:mode};
      const uploads=[];
@@ -185,7 +180,7 @@ function mountSelf35(){
    }catch(err){finish(err.message)}
  }
 }
-let pendingMedia=false;
+let supported=0,pendingMedia=false;
 function render(){
  revision++;
  root.innerHTML=`<div class="ped">
@@ -243,7 +238,7 @@ function render(){
    if(!/^mh35_[a-f0-9]{32}$/.test(secret)){msg.textContent="Проверьте код mh35_pair.";return}
    msg.textContent="Проверяем подключение…";
    try{
-     await maxCall("check",secret);
+     const caps=await maxCall("check",secret);if(caps?.version===48)supported=48;
      sessionStorage.setItem("mh41_pair",secret);
      $("#pselfKey").value=secret;$("#maxCode").value="";
      msg.textContent="MAX подключён в этой вкладке.";

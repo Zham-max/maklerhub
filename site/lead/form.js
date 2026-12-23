@@ -2,7 +2,15 @@
 "use strict";
 const $=id=>document.getElementById(id),app=window.WebApp;
 const endpoint="https://script.google.com/macros/s/AKfycbwPZ63b8VVdmyiZOElytRnPbXFL4ycveNDJwBJKHp0BiWi5T-nv0MUMvmPfzCy0Y1kK/exec?mh35=self&mh44=1";
-let trial=false;
+let trial=false,forumAssets;
+function loadForum(){
+ if(!forumAssets){
+   const css=document.createElement("link");css.rel="stylesheet";css.href="discussion.css?v=48";
+   document.head.append(css);
+   forumAssets=import("./discussion.js?v=48").catch(()=>{forumAssets=null;throw Error("Не удалось загрузить обсуждение. Повторите попытку.")});
+ }
+ return forumAssets;
+}
 function status(title,notice,retry=false){
  $("channel").hidden=!(title==="Откройте пост в MAX"||notice.includes("кнопкой под публикацией"));
  $("lead").hidden=true;$("state").hidden=false;
@@ -21,10 +29,13 @@ async function call(op,fields={}){
 }
 async function open(){
  if(!app?.initData)return status("Откройте пост в MAX","Выберите кнопку под публикацией Маклер.Хаб. Так мы узнаем, по какому объекту вы обращаетесь.");
- status("Открываем форму…","Проверяем данные публикации в MAX.");
+ const discussion=String(app.initDataUnsafe?.start_param||new URLSearchParams(app.initData).get("start_param")).endsWith("_comments");
+ if(discussion)loadForum().catch(()=>{});
+ status(discussion?"Комментарии":"Заявка","Загружаем…");
  try{
   const data=await call("open");
   if(data.discussion){
+    await loadForum();
     $("state").hidden=true;
     document.title="Комментарии · Маклер.Хаб";
     const root=document.createElement("section");document.querySelector("main").append(root);

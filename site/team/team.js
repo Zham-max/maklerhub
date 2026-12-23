@@ -4460,9 +4460,31 @@
     return response.result;
   }
   const options = {state:()=>S,uid,sv,esc,nm,show,maxCall,ready:()=>!API || R>0};
-  const discussionView=()=>window.mhDiscussion.team($("discussion"),maxCall,show);
-  const leadView = window.mountLeads(options);
-  const postView = window.mountPosts(options);
+  const leadView=window.mountLeads(options);
+  function lazyView(id,css,src,create){
+    let view,loading=false,style;
+    return function renderSection(){
+      const node=$(id);
+      if(view){view();return}
+      if(loading)return;
+      loading=true;
+      node.textContent="Загружаем…";
+      if(!style){
+        style=document.createElement("link");style.rel="stylesheet";style.href=css;
+        document.head.append(style);
+      }
+      import(src).then(()=>{
+        view=create();node.replaceChildren();
+        if(!node.hidden)view();
+      }).catch(()=>{
+        view=null;node.textContent="Не удалось загрузить раздел. ";
+        const retry=document.createElement("button");retry.textContent="Повторить";
+        retry.onclick=renderSection;node.append(retry);
+      }).finally(()=>{loading=false});
+    }
+  }
+  const discussionView=lazyView("discussion","../lead/discussion.css?v=48","../lead/discussion.js?v=48",()=>()=>window.mhDiscussion.team($("discussion"),maxCall,show));
+  const postView=lazyView("posts","./posts.css?v=45","./posts.js?v=48",()=>window.mountPosts(options));
   show(E.some((e) => e[0] === chMe()) ? chMe() : E[0][0]);
   startExtras();
 })();

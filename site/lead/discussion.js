@@ -27,7 +27,9 @@ function open(root,data,call,admin=false,show){
    document.body.classList.add("forumPage");
    top.className="forumTop";list.className="forumList";reply.className="forumReply";
    heading.textContent="Комментарии";
-   top.append(heading,el("div","Маклер.Хаб"));
+   const logo=document.querySelector("main>header img");
+   if(logo)top.append(logo.cloneNode());
+   top.append(heading);
    if(data.test)top.append(el("small","Тест","forumTest"));
    box.rows=1;box.addEventListener("input",resizeBox);
    send.setAttribute("aria-label","Отправить комментарий");
@@ -46,19 +48,28 @@ function open(root,data,call,admin=false,show){
        if(document.hidden||busy||reading||!root.isConnected)return;
        const start=generation;reading=true;
        try{
-         const next=await call("open");
+         const next=await call("open",{rev:data.rev,keep:data.rows.length>25?data.rows.map(x=>x.id):[]});
          if(start!==generation||busy||!root.isConnected||!next.discussion)return;
-         if(JSON.stringify(next.rows)!==JSON.stringify(data.rows)){
+         if(!next.unchanged&&JSON.stringify(next.rows)!==JSON.stringify(data.rows)){
            const y=list.scrollTop,atEnd=list.scrollHeight-y-list.clientHeight<45;
            data=next;draw();list.scrollTop=atEnd?list.scrollHeight:y;
          }
+         if(!next.unchanged)data.rev=next.rev;
          if(status.dataset.offline){status.textContent="";delete status.dataset.offline}
        }catch(err){
          if(start===generation&&!status.textContent){status.textContent=err.message;status.dataset.offline="1"}
        }finally{reading=false}
      };
-     setInterval(sync,20000);
-     document.addEventListener("visibilitychange",sync);
+     let timer;
+     const poll=async()=>{
+       clearTimeout(timer);
+       if(document.hidden||!root.isConnected)return;
+       await sync();
+       clearTimeout(timer);
+       if(!document.hidden&&root.isConnected)timer=setTimeout(poll,25000);
+     };
+     timer=setTimeout(poll,25000);
+     document.addEventListener("visibilitychange",poll);
    }
  }
  function choose(row){
@@ -74,12 +85,18 @@ function open(root,data,call,admin=false,show){
   if(busy)return;
   busy=true;generation++;delete status.dataset.offline;status.textContent="";form.inert=true;list.inert=true;refresh.disabled=true;
   try{
-   const next=data.test?demo(op,args):await call(op,args);
+   const older=op==="older",height=list.scrollHeight,y=list.scrollTop;
+   const next=data.test?demo(op,args):older?await call("open",{before:data.rows[0].id}):await call(op,{...args,keep:data.rows.length>25?data.rows.map(x=>x.id):[]});
    if(!next?.ok)throw Error(next?.message||"Нет подтверждения от сервера.");
    if(!root.isConnected)return;
+   if(older&&!next.reset){
+     const rows=new Map([...next.rows,...data.rows].map(x=>[x.id,x]));
+     next.rows=[...rows.values()];next.rev=null;
+   }
    data=next;
    if(op==="add"){box.value="";choose(null);if(!admin)resizeBox()}
    draw();
+   if(older&&!admin)list.scrollTop=list.scrollHeight-height+y;
    if(op==="add")list.lastElementChild?.scrollIntoView({block:"nearest"});
    if(op==="lead")status.append("Лид добавлен. ",btn("Открыть лиды",()=>{window.dispatchEvent(new Event("mh-max-connected"));show("leads")}));
   }catch(err){status.textContent=err.message||"Не удалось сохранить. Повторите попытку."}
@@ -87,12 +104,15 @@ function open(root,data,call,admin=false,show){
  }
  function draw(){
   list.replaceChildren();if(admin)heading.textContent="Комментарии · "+data.rows.filter(x=>!x.hidden).length;
+  if(data.more&&data.rows.length){
+    const more=btn("Показать предыдущие",()=>act("older"));more.className="mfmore";list.append(more)
+  }
   if(!data.rows.length)list.append(el("p",admin?"Обсуждение пока пустое. Задайте первый вопрос.":"Пока нет комментариев. Будьте первым!","mfempty"));
   const map=new Map(data.rows.map(x=>[x.id,x]));
   for(const row of data.rows){
    const item=el("article",null,"mfitem"),head=el("div",null,"mfhead"),avatar=el("span",row.name.slice(0,1).toUpperCase(),"mfavatar");
    if(row.photo&&row.photo.startsWith("https://")){
-    const img=el("img");img.referrerPolicy="no-referrer";img.alt="";img.loading="lazy";
+    const img=el("img");img.referrerPolicy="no-referrer";img.alt="";img.loading="lazy";img.decoding="async";img.width=32;img.height=32;
     img.onerror=()=>img.remove();img.src=row.photo;avatar.append(img)
    }
    head.append(avatar,el("strong",row.name),el("small",stamp(row.at)));
@@ -119,7 +139,7 @@ function open(root,data,call,admin=false,show){
    if(!pending||pending.text!==text||pending.parent!==parent)pending={text,parent,request:crypto.randomUUID()};
    act("add",pending)
  };
- draw()
+ draw();if(!admin)list.scrollTop=list.scrollHeight;
 }
 let session="";
 function team(root,rpc,show){

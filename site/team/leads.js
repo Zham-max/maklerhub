@@ -5,7 +5,7 @@ dlg.id="leadEditor";document.body.append(dlg);
 let board=true;
 
 let syncMessage="MAX · ожидание синхронизации";
-let syncing=false,lastAttempt=0;
+let syncing=false,lastAttempt=0,revision48=null;
 const editingKeys=new Set();
 function showSync(message){
  syncMessage=message;
@@ -21,9 +21,11 @@ function maxId(key){
 }
 function applyLiveRows(list){
  let dirty=false,taskChanged=false;
+ if(!list.length)return false;
+ const byKey=new Map(rows().map(x=>[x.serverKey,x])),byEvent=new Map(rows().map(x=>[x.eventKey,x]));
  for(let live of list){
    if(!live||!live.key||!live.fields||!Number.isSafeInteger(live.revision))continue;
-   const old=rows().find(x=>x.serverKey===live.key||x.eventKey===live.eventKey);
+   const old=byKey.get(live.key)||byEvent.get(live.eventKey);
    if(old&&Number.isSafeInteger(old.serverRev)&&old.serverRev>=live.revision)continue;
    if(!old&&(!state().team.some(m=>m.id===live.fields.owner))){
      // При отсутствии сотрудника используем доступного ответственного на этой доске.
@@ -44,11 +46,11 @@ async function syncLive(force=false){
  if(!force&&Date.now()-lastAttempt<20000)return;
  syncing=true;lastAttempt=Date.now();
  try{
-   const result=await rpcLead("list",secret);
+   const result=await rpcLead("list",secret,revision48);
    if(!result||!Array.isArray(result.leads))throw Error("Invalid result");
    // Не подменяем карточки, пока сотрудник заполняет форму.
    if(secret!==pair()||dlg.open||editingKeys.size)return;
-   const changed=applyLiveRows(result.leads);
+   const changed=applyLiveRows(result.leads);revision48=result.rev||null;
    const stamp=new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Irkutsk"});
    const stale=!result.lastPoll||Date.now()-result.lastPoll>20*60000;
    showSync("MAX · "+(stale?"проверьте обработчик событий":"синхронизировано")+" · "+stamp);
@@ -74,7 +76,7 @@ function sv(){
  saveTeam();
 }
 window.addEventListener("mh-max-disconnected",()=>{
- cards=cards.filter(x=>!x.serverKey);dlg.close();dlg.replaceChildren();if(!root.hidden)render();else root.replaceChildren();
+ revision48=null;cards=cards.filter(x=>!x.serverKey);dlg.close();dlg.replaceChildren();if(!root.hidden)render();else root.replaceChildren();
 });
 const rows=()=>cards,members=()=>state().team.map(m=>[m.id,m.name]);
 const options=(list,v)=>list.map(a=>{const [id,label]=Array.isArray(a)?a:[a,a];return '<option value="'+e(id)+'" '+(id===v?'selected':'')+'>'+e(label)+'</option>'}).join('');
