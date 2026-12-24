@@ -4477,7 +4477,8 @@
     if (response.error) throw Error(response.error);
     return response.result;
   }
-  const options = {state:()=>S,uid,sv,esc,nm,show,maxCall,ready:()=>!API || R>0};
+  const shared=window.createTeamShared56?.(API,jf);
+  const options = {shared,state:()=>S,uid,sv,esc,nm,show,maxCall,ready:()=>!API || R>0};
   const leadView=window.mountLeads(options);
   function lazyView(id,css,src,create){
     let view,loading=false,style;
@@ -4502,7 +4503,7 @@
     }
   }
   const discussionView=lazyView("discussion","../lead/discussion.css?v=49","../lead/discussion.js?v=54",()=>()=>window.mhDiscussion.team($("discussion"),maxCall,show));
-  const postView=lazyView("posts","./posts.css?v=52","./posts.js?v=55",()=>window.mountPosts(options));
+  const postView=lazyView("posts","./posts.css?v=52","./posts.js?v=56",()=>window.mountPosts(options));
   show(E.some((e) => e[0] === chMe()) ? chMe() : E[0][0]);
   startExtras();
 })();

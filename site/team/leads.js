@@ -1,4 +1,4 @@
-window.mountLeads=function({state,uid,sv:saveTeam,esc:e,nm,maxCall,ready}){
+window.mountLeads=function({shared,state,uid,sv:saveTeam,esc:e,nm,maxCall,ready}){
 const root=document.getElementById("leads"), stages=["Новый","Связались","Обработан","Зарегистрирован в RedCat"],colors=["#5eaff7","#e7ac49","#b295ed","#39be93"], cities=["Иркутск","Улан-Удэ","Владивосток","Уточнить"],sources=["Телефон","MAX","Telegram","Сайт","Instagram","Личная встреча"], kinds=["Клиент","Совместная сделка","Бонус"];
 const filters={},dlg=document.createElement("dialog");
 dlg.id="leadEditor";document.body.append(dlg);
@@ -167,13 +167,13 @@ async function commit(x,old,note,optimistic=false){
  x.history=[{at:now(),text:changes.join(" · ")},...(old?.history||[])];
  if(old)rows()[rows().indexOf(old)]=x;else rows().unshift(x);
  syncTask(x,old);
- sv();render();return true;
+ sv();shared?.mark("lead:"+x.id);render();return true;
 }
 async function deleteLead(old){
  if(!old||!rows().includes(old))return false;
  if(!old.serverKey){
    rows().splice(rows().indexOf(old),1);
-   removeLeadTask(old.id);sv();render();return true;
+   removeLeadTask(old.id);sv();shared?.mark("lead:"+old.id,false,true);render();return true;
  }
  const key=old.serverKey,secret=pair();
  if(!secret||editingKeys.has(key))return false;
@@ -275,14 +275,20 @@ function render(){
  }
  if(changed)sv();
  const groups={city:cities,project:[...new Set(rows().map(x=>x.project).filter(Boolean))],owner:members(),source:sources,stage:stages};
- root.innerHTML='<div class="lsub" id="lmaxStatus" role="status">'+e(syncMessage)+'</div><div class="lbar"><h2>Заявки риелторов</h2><button id="ladd" class="lprimary">＋ Новый лид</button></div><div class="lstats">'+stages.map(k=>[k,0]).map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join("")+'</div><div class="lfilters"><input type="search" placeholder="Поиск по заявкам" aria-label="Поиск" value="'+e(filters.query||"")+'">'+Object.keys(groups).map(k=>'<select aria-label="'+fields[k]+'" data-filter="'+k+'"><option value="">'+fields[k]+'</option>'+options(groups[k],filters[k])+'</select>').join("")+'<button id="lreset">Сбросить</button></div><div class="lbar"><div><button aria-pressed="'+!board+'">Таблица</button> <button aria-pressed="'+board+'">Доска</button></div><span id="lcount"></span></div><div id="larea"></div>';
+ root.innerHTML='<div class="lsub" id="lmaxStatus" role="status">'+e(syncMessage)+'</div><div class="lsub" data-shared56></div><div class="lbar"><h2>Заявки риелторов</h2><button id="ladd" class="lprimary">＋ Новый лид</button></div><div class="lstats">'+stages.map(k=>[k,0]).map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join("")+'</div><div class="lfilters"><input type="search" placeholder="Поиск по заявкам" aria-label="Поиск" value="'+e(filters.query||"")+'">'+Object.keys(groups).map(k=>'<select aria-label="'+fields[k]+'" data-filter="'+k+'"><option value="">'+fields[k]+'</option>'+options(groups[k],filters[k])+'</select>').join("")+'<button id="lreset">Сбросить</button></div><div class="lbar"><div><button aria-pressed="'+!board+'">Таблица</button> <button aria-pressed="'+board+'">Доска</button></div><span id="lcount"></span></div><div id="larea"></div>';
  root.querySelector("#ladd").onclick=()=>edit();
  root.querySelector("input").oninput=ev=>{filters.query=ev.target.value;content()};
  root.querySelectorAll("[data-filter]").forEach(sel=>sel.onchange=()=>{filters[sel.dataset.filter]=sel.value;content()});
  root.querySelector("#lreset").onclick=()=>{Object.keys(filters).forEach(k=>delete filters[k]);render()};
  root.querySelectorAll("[aria-pressed]").forEach((b,i)=>b.onclick=()=>{board=!!i;render()});
- content()
+ shared?.paint();content()
 }
+window.addEventListener("mh56-data",event=>{
+ if(!event.detail.startsWith("lead:"))return;
+ cards=cards.filter(x=>x.serverKey).concat(JSON.parse(localStorage.getItem("mh43_manual")||"[]"));
+ if(!root.hidden)render()
+});
+dlg.addEventListener("close",()=>shared?.schedule());
 window.addEventListener("resize",()=>{
  const area=root.querySelector("#larea");
  if(area&&!root.hidden)area.style.setProperty("--lead-board-top",Math.round(area.getBoundingClientRect().top+window.scrollY)+"px");

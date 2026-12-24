@@ -1,4 +1,4 @@
-window.mountPosts=function({state,uid,sv,esc:e,show,maxCall}){
+window.mountPosts=function({shared,state,uid,sv,esc:e,show,maxCall}){
 const root=document.getElementById("posts"),$=s=>root.querySelector(s);
 
 const labels={irk:"Есть клиент в Иркутске",uud:"Есть клиент в Улан-Удэ",joint:"Совместная сделка",vvo:"Есть клиент во Владивостоке",bonus:"Программа «Бонус»",client:"Заявка по объекту",link:"Открыть ссылку",redcat:"Перейти в RedCat",manager:"Связаться с менеджером",file:"Открыть презентацию",comments:"Комментарии"};
@@ -16,7 +16,7 @@ function pinned(){
 }
 const identity=x=>JSON.stringify([x.key,auto(x.key)||x.key==="redcat"?"":x.url.trim()]);
 function storePins(list){
- try{localStorage.setItem(pinKey,JSON.stringify(list));return true}
+ try{localStorage.setItem(pinKey,JSON.stringify(list));shared?.mark("pins");return true}
  catch{alert("Не удалось сохранить закрепления в браузере.");return false}
 }
 // Reorder only the pins present in this post. Removing a row never removes a default.
@@ -39,7 +39,7 @@ function togglePin(x,i){
    list.push({key:x.key,text:x.text,url:x.key==="redcat"?redcatURL:x.url})
  }
  if(storePins(has?list.filter(b=>identity(b)!==id):arrangePins(list))){
-   draw(i);info(has?"Откреплено. В этом посте кнопка осталась.":"Закреплено для новых постов в этом браузере.")
+   draw(i);info(has?"Откреплено. В этом посте кнопка осталась.":"Закреплено для новых постов.")
  }
 }
 const fresh=()=>({id:crypto.randomUUID().replaceAll("-","").slice(0,16),title:"",body:"",city:"",project:"",developer:"",erid:"",date:"",buttons:pinned()});
@@ -58,14 +58,16 @@ function save(){
  const i=cache.drafts.findIndex(x=>x.id===model.id);
  if(i<0)cache.drafts.unshift(model);else cache.drafts[i]=model;
  if(!persist())return false;
+ shared?.mark("draft:"+model.id);
   if($("#pmsg"))$("#pmsg").textContent="";
  return true
 }
 const reads54=new Map();
 function media(mode,value,id=model.id){
- if(mode!=="get"){reads54.delete(id);return media54(mode,value,id)}
+ if(mode!=="get"){reads54.delete(id);return media54(mode,value,id).then(result=>{shared?.mark("draft:"+id,true);return result})}
  if(!reads54.has(id)){
-   const pending=media54(mode,value,id).finally(()=>{if(reads54.get(id)===pending)reads54.delete(id)});
+   const cached=()=>media54(mode,value,id);
+   const pending=(shared?shared.loadFiles(id,cached):cached()).finally(()=>{if(reads54.get(id)===pending)reads54.delete(id)});
    reads54.set(id,pending)
  }
  return reads54.get(id)
@@ -105,6 +107,7 @@ function mountSelf35(){
  const finish=(message)=>{busy=false;btn.disabled=false;$("#pselfCancel").disabled=false;status.textContent=message};
  $("#pselfCancel").onclick=()=>dialog.close();
  function offer(action){
+   if(mediaUnavailable)return info("Вложения не загружены. Подключите MAX и откройте пост заново.");
    mode=action;
    if(pendingMedia){info("Дождитесь сохранения файла.");return}
    if(album.length>limit())return info("Для кнопок оставьте до 11 фотографий.");
@@ -257,7 +260,7 @@ async function execute50(job){
        if(draft){
          if(item.schedule)draft.plan49=true;
          else{draft.sent49=true;delete draft.plan49}
-         persist()
+         if(persist())shared?.mark("draft:"+draft.id)
        }
      }
      const message=checking?"Предыдущая отправка подтверждена. Повтора не было.":item.schedule?"Запланировано на "+date49(item.schedule)+" · Иркутск":personal?"Отправлено вам в MAX":item.editRun?"Пост обновлён в MAX":"Опубликовано в MAX";
@@ -315,6 +318,12 @@ const icon52=k=>'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
 function control52(action,icon,title,full=false){
  return '<button data-do="'+action+'" title="'+e(title)+'" aria-label="'+e(title)+'">'+icon52(icon)+(full?e(title):"")+'</button>'
 }
+window.addEventListener("mh56-data",event=>{
+ if(event.detail.startsWith("lead:"))return;
+ const data=JSON.parse(localStorage.getItem(storeKey)||"null");
+ if(data)cache=data;
+ if(!root.hidden&&$("#pdrafts")&&!$("#editor49")?.open)paint52()
+});
 function clear52(){
  historyVersion++;data52=null;loaded52=0;loading52=false;error52="";
  if($("#pdrafts")&&!$("#editor49")?.open)tab49(currentTab)
@@ -408,12 +417,12 @@ async function library52(box){
    for(const f of list)files.set([f.name,f.lastModified,f.size].join("|"),f)
  }
  if(!box.isConnected||currentTab!=="files")return;
- box.textContent=files.size?"":"Здесь появятся вложения, сохранённые в этом браузере.";
+ box.textContent=files.size?"":"Здесь появятся вложения из публикаций.";
  for(const f of files.values()){
    const b=document.createElement("button");b.className="file52";
    b.innerHTML='<span></span><b>'+e(f.name)+'</b><small>＋ Создать пост</small>';
    box.append(b);thumb52(b.firstChild,f);
-   b.onclick=async()=>{b.disabled=true;try{const d=fresh();await media("put",f,d.id);cache.drafts.unshift(d);persist();open49(d)}catch{notify50("")("Не удалось добавить файл.","error")}finally{b.disabled=false}}
+   b.onclick=async()=>{b.disabled=true;try{const d=fresh();await media("put",f,d.id);cache.drafts.unshift(d);if(persist())shared?.mark("draft:"+d.id);open49(d)}catch{notify50("")("Не удалось добавить файл.","error")}finally{b.disabled=false}}
  }
 }
 function paint52(){
@@ -473,13 +482,13 @@ function paint52(){
        const files=await media("get",null,r.id);
        if((r.p?.media??(r.p&&!files?1:0))>asFiles(files).length&&!confirm("Часть вложений недоступна на этом устройстве. Создать копию с доступными файлами?"))return;
        if(files&&r.p?.media!==0)await media("put",files,d.id);
-       cache.drafts.unshift(d);persist();open49(d);return
+       cache.drafts.unshift(d);if(persist())shared?.mark("draft:"+d.id);open49(d);return
      }
      if(op==="cancel"||op==="edit"){
        if(op==="edit"&&!confirm("Снять пост с очереди и открыть черновик? После правок его нужно запланировать заново."))return;
        if(op==="cancel"&&!confirm("Снять «"+r.title.slice(0,60)+"» с очереди MAX?"))return;
        const res=await maxCall("cancel",secret49(),r.id);if(!res.ok)throw Error();
-       if(r.draft){delete r.draft.plan49;persist()}
+       if(r.draft){delete r.draft.plan49;if(persist())shared?.mark("draft:"+r.id)}
        data52.jobs=data52.jobs.filter(x=>x.id!==r.id);
        if(op==="edit"){open49(r.draft);return}
      }else if(op==="remove"&&r.p){
@@ -488,9 +497,9 @@ function paint52(){
        if(!res?.ok)throw Error();
        data52.published=data52.published.filter(x=>x.run!==r.p.run)
      }else if(op==="remove"){
-       if(!confirm("Удалить черновик «"+r.title.slice(0,60)+"» и его локальные вложения?"))return;
+       if(!confirm("Удалить черновик «"+r.title.slice(0,60)+"» и вложения? После синхронизации они исчезнут и у команды."))return;
        await media("delete",null,r.id);
-       cache.drafts=cache.drafts.filter(x=>x.id!==r.id);persist()
+       cache.drafts=cache.drafts.filter(x=>x.id!==r.id);if(persist())shared?.mark("draft:"+r.id,false,true)
      }
      paint52()
    }catch{notify50("")("Действие не подтверждено. Обновите список перед повтором.","error")}finally{b.disabled=false}
@@ -502,7 +511,7 @@ function render(visible=false){
  revision++;
  root.innerHTML=`<div class="ped">
 <div class="head52"><div class="tabs52">${Object.entries({calendar:"Календарь",list:"Список",draft:"Черновики",files:"Мои файлы"}).map(([k,v])=>'<button data-tab49="'+k+'">'+icon52(k)+v+'</button>').join("")}</div><div class="tools52"><small>Иркутск · UTC+8</small>${control52("sync","refresh","Обновить")}<button id="pnew">${icon52("plus")}Создать пост</button></div></div>
-<div id="pdrafts"></div>
+<small data-shared56 role="status"></small><div id="pdrafts"></div>
 <dialog id="editor49"><div class="editorTitle"><b>${editing?"Редактировать пост":"Создать пост"}</b><button id="exit49" aria-label="Закрыть">×</button></div>
 <div class="pcard" id="pform">
 ${field("title","Название для команды",'maxlength="90" placeholder="В канал не попадёт"')}
@@ -535,12 +544,12 @@ ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" pla
    $("#pdrafts").replaceWith(list50);
    for(const b of root.querySelectorAll("[data-tab49]"))b.setAttribute("aria-pressed",String(b.dataset.tab49===currentTab));
  }
- mountSelf35();
+ shared?.paint();mountSelf35();
  for(const tab of root.querySelectorAll("[data-tab49]"))tab.onclick=()=>tab49(tab.dataset.tab49);
  $("#exit49").onclick=$("#dismiss49").onclick=()=>$("#editor49").close();
- $("#editor49").onclose=()=>{$("#pview").querySelector("video")?.pause();tab49(currentTab)};
+ $("#editor49").onclose=()=>{shared?.schedule();$("#pview").querySelector("video")?.pause();tab49(currentTab)};
  $("#pnew").onclick=()=>new52(currentTab==="calendar"?selected52:today52());
- $('[data-do="sync"]').onclick=()=>tab49(currentTab,true);
+ $('[data-do="sync"]').onclick=()=>{shared?.schedule();tab49(currentTab,true)};
  function plan(later){
  laterMode=later&&!editing;$("#ppublish").textContent=label49();
  $("#pnow").setAttribute("aria-pressed",!later);$("#plater").setAttribute("aria-pressed",later);$("#pdate").hidden=!later;
@@ -569,7 +578,7 @@ ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" pla
  $("#pboard").onclick=()=>{$("#editor49").close();show("leads")};
  $("#pset").onchange=ev=>{const k=ev.target.value;if(!k)return;
  model.buttons=sets[k]?sets[k].map(make):cache.sets[+k.slice(5)].buttons.map(b=>b.key==="redcat"?{...b,url:redcatURL}:structuredClone(b));save();draw()};
- $("#psave").onclick=()=>{const name=prompt("Название набора");if(name?.trim()){cache.sets.push({name:name.trim(),buttons:structuredClone(model.buttons)});persist();$("#pset").add(new Option(name.trim(),"saved"+(cache.sets.length-1)))}};
+ $("#psave").onclick=()=>{const name=prompt("Название набора");if(name?.trim()){cache.sets.push({name:name.trim(),buttons:structuredClone(model.buttons)});if(persist()&&shared)shared.mark("set:"+shared.setId(cache.sets.at(-1)));$("#pset").add(new Option(name.trim(),"saved"+(cache.sets.length-1)))}};
  $("#padd").onclick=()=>{if(model.buttons.length>=10)return info("В этом редакторе до 10 кнопок.");model.buttons.push(make("client"));save();draw(model.buttons.length-1)};
  root.querySelectorAll("[data-wrap]").forEach(btn=>btn.onclick=()=>{
  const a=$("#pbody"),k=btn.dataset.wrap,part=a.value.slice(a.selectionStart,a.selectionEnd)||"текст";
@@ -580,7 +589,7 @@ ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" pla
   const selected=Array.from(ev.target.files);ev.target.value="";
   if(selected.length)storeAlbum([...album,...selected],true)
  };
- draw();const ver=revision;paintMedia([]);if(!visible)return;pendingMedia=true;
+ mediaUnavailable=false;draw();const ver=revision;paintMedia([]);if(!visible)return;pendingMedia=true;
  if(editing){
   pendingMedia=false;
   if(editing.media){
@@ -608,14 +617,14 @@ ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" pla
      }
    }
    if(revision===ver)paintMedia(prev||f)
- }).catch(()=>{if(revision===ver)info("Хранилище вложений недоступно.")}).finally(()=>{if(revision===ver)pendingMedia=false})
+ }).catch(()=>{if(revision===ver){mediaUnavailable=true;info("Не удалось загрузить вложения. Проверьте подключение MAX и откройте пост заново.")}}).finally(()=>{if(revision===ver)pendingMedia=false})
 }
 const totalBytes=8*1024*1024;
 const asFiles=value=>Array.isArray(value)?value:value?[value]:[];
 const photo=f=>["image/jpeg","image/png","image/webp"].includes(f.type);
 const limit=()=>model.buttons.length?11:12;
 const bytesOf=list=>list.reduce((n,f)=>n+f.size,0);
-let album=[],urls=[],dragIndex=null;
+let album=[],urls=[],dragIndex=null,mediaUnavailable=false;
 async function compress(file,budget){
  if(!file.size||!photo(file))throw Error("Выберите непустые JPG, PNG или WebP.");
  const img=await createImageBitmap(file);
@@ -661,7 +670,7 @@ async function storeAlbum(list,adding=false){
   }
   if(ver!==revision)return;
   if(!editing)await media(list.length?"put":"delete",list.length===1?list[0]:list);
-  if(ver===revision){paintMedia(list);if($("#keep49"))$("#keep49").hidden=!!list.length;save()}
+  if(ver===revision){mediaUnavailable=false;paintMedia(list);if($("#keep49"))$("#keep49").hidden=!!list.length;save()}
  }catch(err){if(ver===revision)info(err instanceof DOMException?"Не удалось обработать файл или сохранить его в браузере.":err.message)}
  finally{if(ver===revision)pendingMedia=false}
 }
