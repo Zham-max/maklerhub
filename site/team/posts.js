@@ -4,8 +4,45 @@ const root=document.getElementById("posts"),$=s=>root.querySelector(s);
 const labels={irk:"Есть клиент в Иркутске",uud:"Есть клиент в Улан-Удэ",joint:"Совместная сделка",vvo:"Есть клиент во Владивостоке",bonus:"Программа «Бонус»",client:"Заявка по объекту",link:"Открыть ссылку",redcat:"Перейти в RedCat",manager:"Связаться с менеджером",file:"Открыть презентацию",comments:"Комментарии"};
 const auto=k=>["irk","uud","joint","vvo","bonus","client","comments"].includes(k);
 const sets={"Межгород":["irk","uud","joint"],"Иркутск":["irk","joint","file","redcat"],"Бонус":["bonus","manager"]};
-const make=k=>({key:k,text:labels[k],url:""});
-const fresh=()=>({id:crypto.randomUUID().replaceAll("-","").slice(0,16),title:"",body:"",city:"",project:"",developer:"",erid:"",date:"",buttons:[]});
+const redcatURL="https://redcat.ai/q/VWHTK6";
+const make=k=>({key:k,text:labels[k],url:k==="redcat"?redcatURL:""});
+const pinKey="mh_max_pinned_buttons_v1";
+function pinned(){
+ try{
+   const a=JSON.parse(localStorage.getItem(pinKey));
+   if(Array.isArray(a))return a.filter(x=>x&&Object.hasOwn(labels,x.key)&&typeof x.text==="string"&&typeof x.url==="string").slice(0,10)
+ }catch{}
+ return [make("redcat")]
+}
+const identity=x=>JSON.stringify([x.key,auto(x.key)||x.key==="redcat"?"":x.url.trim()]);
+function storePins(list){
+ try{localStorage.setItem(pinKey,JSON.stringify(list));return true}
+ catch{alert("Не удалось сохранить закрепления в браузере.");return false}
+}
+// Reorder only the pins present in this post. Removing a row never removes a default.
+function arrangePins(list){
+ const byId=new Map(list.map(x=>[identity(x),x]));
+ const order=[...new Set(model.buttons.map(identity))].filter(id=>byId.has(id));
+ const seen=new Set(order);
+ let pos=0;
+ return list.map(x=>seen.has(identity(x))?byId.get(order[pos++]):x)
+}
+function togglePin(x,i){
+ const list=pinned(),id=identity(x),has=list.some(b=>identity(b)===id);
+ if(!has){
+   if(list.length>=10)return info("Можно закрепить до 10 кнопок.");
+   if(!x.text.trim())return info("Сначала укажите подпись кнопки.");
+   if(!auto(x.key)){
+     try{const u=new URL(x.url);if(u.protocol!=="https:"||u.username||u.password)throw Error()}
+     catch{return info("Для закрепления укажите ссылку HTTPS.")}
+   }
+   list.push({key:x.key,text:x.text,url:x.key==="redcat"?redcatURL:x.url})
+ }
+ if(storePins(has?list.filter(b=>identity(b)!==id):arrangePins(list))){
+   draw(i);info(has?"Откреплено. В этом посте кнопка осталась.":"Закреплено для новых постов в этом браузере.")
+ }
+}
+const fresh=()=>({id:crypto.randomUUID().replaceAll("-","").slice(0,16),title:"",body:"",city:"",project:"",developer:"",erid:"",date:"",buttons:pinned()});
 const storeKey="mh_max_drafts34";
 let cache={drafts:[],sets:[]};
 try{
@@ -253,6 +290,7 @@ function open49(draft,entry=null){
  }
  if(entry)recover50.delete(entry.run);
  editing=entry;model=structuredClone(draft);
+ if(!entry)for(const x of model.buttons)if(x.key==="redcat"&&!x.url)x.url=redcatURL;
  render(true);$("#editor49").showModal();$("#editor49").scrollTop=0;
 }
 const local52=at=>new Date(Number(at)+28800000).toISOString().slice(0,16);
@@ -530,7 +568,7 @@ ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" pla
  });
  $("#pboard").onclick=()=>{$("#editor49").close();show("leads")};
  $("#pset").onchange=ev=>{const k=ev.target.value;if(!k)return;
- model.buttons=sets[k]?sets[k].map(make):structuredClone(cache.sets[+k.slice(5)].buttons);save();draw()};
+ model.buttons=sets[k]?sets[k].map(make):cache.sets[+k.slice(5)].buttons.map(b=>b.key==="redcat"?{...b,url:redcatURL}:structuredClone(b));save();draw()};
  $("#psave").onclick=()=>{const name=prompt("Название набора");if(name?.trim()){cache.sets.push({name:name.trim(),buttons:structuredClone(model.buttons)});persist();$("#pset").add(new Option(name.trim(),"saved"+(cache.sets.length-1)))}};
  $("#padd").onclick=()=>{if(model.buttons.length>=10)return info("В этом редакторе до 10 кнопок.");model.buttons.push(make("client"));save();draw(model.buttons.length-1)};
  root.querySelectorAll("[data-wrap]").forEach(btn=>btn.onclick=()=>{
@@ -674,13 +712,21 @@ function paintMedia(value){
  })
 }
 function draw(open=-1){
- $("#prows").innerHTML=model.buttons.map((x,i)=>`<details class="prow" ${open===i?"open":""}><summary>${e(x.text||"Кнопка "+(i+1))}</summary><div class="ptop"><b>Порядок</b><div>${["↑","↓","Удалить"].map((t,j)=>'<button data-move="'+j+'" '+((j===0&&!i)||(j===1&&i===model.buttons.length-1)?"disabled":"")+'>'+t+'</button>').join(" ")}</div></div>
+ const defaults=new Set(pinned().map(identity));
+ function mark(btn,x){
+   const on=defaults.has(identity(x));
+   btn.setAttribute("aria-pressed",String(on));
+   btn.textContent=on?"📌 Открепить":"Закрепить";
+   btn.title=on?"Убрать из будущих постов":"Добавлять в новые посты";
+ }
+ $("#prows").innerHTML=model.buttons.map((x,i)=>`<details class="prow" ${open===i?"open":""}><summary><span>${e(x.text||"Кнопка "+(i+1))}</span> <button type="button" data-pin></button></summary><div class="ptop"><b>Порядок</b><div>${["↑","↓","Убрать из поста"].map((t,j)=>'<button data-move="'+j+'" '+((j===0&&!i)||(j===1&&i===model.buttons.length-1)?"disabled":"")+'>'+t+'</button>').join(" ")}</div></div>
  <div class="pgrid"><label>Действие<select data-k="key">${Object.entries(labels).map(([k,v])=>option(k,v,x.key)).join("")}</select></label><label>Подпись<input data-k="text" maxlength="60" value="${e(x.text)}"></label></div>
- ${x.key==="comments"?'<small>Откроется обсуждение этой публикации в MAX.</small>':auto(x.key)?'<small>Откроется форма MAX. Лид появится после отправки. Город и ЖК укажите в дополнительных настройках.</small>':'<label>Ссылка HTTPS<input data-k="url" placeholder="https://" value="'+e(x.url)+'"></label>'}</details>`).join("");
+ ${x.key==="redcat"&&x.url===redcatURL?'<small>'+redcatURL+'</small>':x.key==="comments"?'<small>Откроется обсуждение этой публикации в MAX.</small>':auto(x.key)?'<small>Откроется форма MAX. Лид появится после отправки. Город и ЖК укажите в дополнительных настройках.</small>':'<label>Ссылка HTTPS<input data-k="url" placeholder="https://" value="'+e(x.url)+'"></label>'}</details>`).join("");
  root.querySelectorAll(".prow").forEach((row,i)=>{
- const x=model.buttons[i];
- row.querySelectorAll("[data-k]").forEach(c=>c.oninput=()=>{const k=c.dataset.k;if(k==="key"){if(x.text===labels[x.key])x.text=labels[c.value];x.url=""}x[k]=c.value;save();if(k==="key")draw(i);else {row.querySelector("summary").textContent=x.text||"Без подписи";preview()}});
- row.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const n=+b.dataset.move;model.buttons.splice(i,1);if(n<2)model.buttons.splice(i+(n?1:-1),0,x);save();draw()});
+ const x=model.buttons[i],pin=row.querySelector("[data-pin]");
+ mark(pin,x);pin.onclick=ev=>{ev.preventDefault();ev.stopPropagation();togglePin(x,i)};
+ row.querySelectorAll("[data-k]").forEach(c=>c.oninput=()=>{const k=c.dataset.k;if(k==="key"){if(x.text===labels[x.key])x.text=labels[c.value];x.url=make(c.value).url}x[k]=c.value;save();if(k==="key")draw(i);else {mark(pin,x);row.querySelector("summary span").textContent=x.text||"Без подписи";preview()}});
+ row.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const n=+b.dataset.move;model.buttons.splice(i,1);if(n<2){model.buttons.splice(i+(n?1:-1),0,x);storePins(arrangePins(pinned()))}save();draw()});
  });preview()
 }
 function preview(){
