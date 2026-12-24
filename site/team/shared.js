@@ -111,15 +111,35 @@ window.createTeamShared56=function(api,request){
    else return;
    conflict=null;since=0;schedule(0)
  }
- function schedule(wait=0){clearTimeout(timer);timer=setTimeout(sync,wait)}
- async function sync(){
+ let capable=false,retryAt=0,lastPoll=0,localTimer;
+ // The lead board normally drives both checks. A slower independent timer covers hidden editors.
+ async function poll(known,fallback){
+   const code=pair();
+   if(!code||!api||running||Date.now()<retryAt)return fallback();
+   const requested=since;
+   let batch;
+   try{batch=await rpc({op:"list",since:requested,withLeads:true,known})}
+   catch(e){retryAt=Date.now()+60000;return fallback()}
+   if(code!==pair())return;
+   if(batch.api!==57)retryAt=Date.now()+300000;
+   else lastPoll=Date.now();
+   if(!running&&requested===since)sync(batch);
+   return batch.live||fallback()
+ }
+ function schedule(wait=0){
+   clearTimeout(localTimer);
+   localTimer=setTimeout(()=>{if(Date.now()-lastPoll<4000&&!Object.values(book()).some(x=>x.pending))return;sync()},wait)
+ }
+ async function sync(incoming){
    if(running){again=true;return}
    if(!pair()||!api){status("Общая база · подключите MAX");return}
-   if(document.hidden){schedule(30000);return}
+   if(document.hidden)return;
    if(!navigator.onLine){status("Без сети · изменения на устройстве");return}
    running=true;again=false;
    try{
-     const batch=await rpc({op:"list",since});
+     clearTimeout(timer);
+     const batch=incoming||await rpc({op:"list",since});
+     capable=batch.api===57;
      const rows=local(),meta=book();
      let deferred=false;conflict=null;
      const blocked=new Set();
@@ -143,30 +163,45 @@ window.createTeamShared56=function(api,request){
        if(snapshot[k])return !!snapshot[k].pending;
        const v=changes[k];return v&&!v.sent49&&!v.plan49
      });
-     for(const [i,key] of keys.entries()){
-       status("Общая база · сохраняю "+(i+1)+" из "+keys.length);
+     let group=[],sent=0,volume=0;
+     async function flush(){
+       const ready=group.filter(b=>book()[b.key]?.pending===snapshot[b.key]?.pending);
+       group=[];volume=0;
+       if(!ready.length)return;
+       status("Общая база · сохраняю "+(sent+ready.length)+" из "+keys.length);
+       const results=ready.length===1?[await rpc({...ready[0],op:"put"})]:(await rpc({op:"putMany",changes:ready})).results;
+       if(results?.length!==ready.length)throw Error("batch");
+       const now=book();
+       ready.forEach((body,i)=>{
+         const key=body.key,m=snapshot[key]||{},newer=now[key]?.pending!==m.pending,result=results[i];
+         now[key]={...(newer?now[key]:{}),rev:result.rev,tag:result.tag,cache:body.files?result.tag:m.cache};
+         if(newer)again=true;
+       });
+       write(ledger,now);sent+=ready.length
+     }
+     for(const key of keys){
        const m=snapshot[key]||{},value=m.remove?null:changes[key];
        if(value===undefined)continue;
-       const body={op:"put",key,base:m.rev||0,value};
+       const body={key,base:m.rev||0,value};
        if(value&&key.startsWith("draft:")&&(!m.rev||m.media))body.files=await encode(value.id);
-       if((book()[key]?.pending)!==m.pending){again=true;continue}
-       const result=await rpc(body);
-       const now=book(),newer=now[key]?.pending!==m.pending;
-       now[key]={...(newer?now[key]:{}),rev:result.rev,tag:result.tag,cache:body.files?result.tag:m.cache};
-       write(ledger,now);if(newer)again=true
+       const size=JSON.stringify(value).length+(body.files||[]).reduce((sum,f)=>sum+f.data.length,0);
+       if(group.length&&volume+size>2500000)await flush();
+       group.push(body);volume+=size;
+       if(!capable||group.length>=40||volume>2500000)await flush()
      }
+     await flush();
      status(conflict?"Общая база · есть две версии":deferred?"Общая база · обновление после закрытия редактора":again?"Общая база · сохраняю…":"Общая база · синхронизировано")
    }catch(e){
      since=0;
-     const msgs={auth:"Проверьте подключение MAX",install:"Для общей базы обновите Apps Script до 5.6",conflict:"Получаю новые изменения…",full:"Общая база заполнена",size:"Слишком большое вложение"};
+     const msgs={auth:"Проверьте подключение MAX",install:"Для общей базы обновите Apps Script до 5.7",conflict:"Получаю новые изменения…",full:"Общая база заполнена",size:"Слишком большое вложение"};
      status((msgs[e.message]||"Нет связи с общей базой")+" · локальная копия сохранена")
-   }finally{running=false;schedule(again?1200:20000)}
+   }finally{running=false;timer=setTimeout(()=>sync(),again?1200:capable?45000:30000)}
  }
- window.addEventListener("mh-max-connected",()=>{since=0;schedule()});
+ window.addEventListener("mh-max-connected",()=>{since=0;retryAt=0;schedule(1400)});
  window.addEventListener("mh-max-disconnected",()=>{since=0;conflict=null;schedule()});
- window.addEventListener("online",()=>schedule());
- document.addEventListener("visibilitychange",()=>{if(!document.hidden)schedule()});
+ window.addEventListener("online",()=>schedule(1400));
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)schedule(1400)});
  window.addEventListener("storage",e=>{if([leads,drafts,pins].includes(e.key))emit(e.key===leads?"lead:":"draft:")});
- schedule();
- return {mark,setId,loadFiles,paint,schedule}
+ schedule(1400);
+ return {mark,setId,loadFiles,paint,schedule,poll}
 };

@@ -78,7 +78,8 @@ async function syncLive(force=false){
  if(Date.now()-lastAttempt<(force?1500:root.hidden?30000:delay54)){schedule54();return}
  syncing=true;lastAttempt=Date.now();const requestVersion=mutationVersion;
  try{
-   const result=await rpcLead("list",secret,revision48);
+   const fallback=()=>rpcLead("list",secret,revision48);
+   const result=await (shared?.poll?shared.poll(revision48,fallback):fallback());
    if(!result||!Array.isArray(result.leads))throw Error("Invalid result");
    // Не подменяем карточки, пока сотрудник заполняет форму.
    if(secret!==pair()||dlg.open||editingKeys.size||requestVersion!==mutationVersion)return;
