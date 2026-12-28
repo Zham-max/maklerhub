@@ -3,7 +3,8 @@
     location.hostname !== "maklerhub.ru" && location.hostname !== "www.maklerhub.ru"
       ? ""
       : "https://script.google.com/macros/s/AKfycbwPZ63b8VVdmyiZOElytRnPbXFL4ycveNDJwBJKHp0BiWi5T-nv0MUMvmPfzCy0Y1kK/exec?k=maklerhub"; /* вставьте сюда адрес из Apps Script вместе с ?k=ВАШ_ПАРОЛЬ */
-  window.openTeam58(API,function(){
+  window.openTeam58(API,function(connected){
+  if(!connected) API="";
   var $ = function (i) {
     return document.getElementById(i);
   };
@@ -3426,7 +3427,7 @@
     window.addEventListener("mh-section54",tick54);
     window.addEventListener("focus", wake);
   } else {
-    setSt("Локально");
+    setSt("На устройстве · без синхронизации");
     localCopy = JSON.stringify(S);
     window.addEventListener("storage", (e) => {
       if (e.key === "team_alerts") {
