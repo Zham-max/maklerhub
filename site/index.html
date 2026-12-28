@@ -145,14 +145,21 @@ p.addEventListener('click',function(e){if(e.target.tagName==='A'){p.classList.re
 .mhh-root h1 { margin: 0; font-weight: 800; font-size: clamp(26px, 3vw, 34px); line-height: 1.18;
   text-transform: uppercase; text-wrap: balance; }
 .mhh-root .mhh-bar { width: 56px; height: 4px; background: var(--bronze); margin-top: 2px; }
-.mhh-root .mhh-btns { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.mhh-root .mhh-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 6px; container-type: inline-size; }
+.mhh-root .mhh-btns .mhh-btn { justify-content: center; padding: 0 6px; text-align: center; }
+@container (max-width: 350px) {
+  .mhh-root .mhh-btns .mhh-btn { font-size: clamp(12px, 4.25cqw, 14px); gap: 5px; }
+}
+@container (max-width: 305px) {
+  .mhh-root .mhh-btns .mhh-btn:not(.mhh-calc) span { display: none; }
+}
 .mhh-root .mhh-btn { display: inline-flex; align-items: center; gap: 10px; height: 50px; padding: 0 22px; border-radius: 12px;
   font: 700 15px/1 var(--display); text-decoration: none; transition: background-color .2s ease, color .2s ease; }
 .mhh-root .mhh-btn.mhh-fill { background: var(--bronze); color: #fff; }
 .mhh-root .mhh-btn.mhh-fill:hover { background: #9d5f27; }
 .mhh-root .mhh-btn.mhh-ghost { border: 1.5px solid var(--teal); color: var(--teal); }
 .mhh-root .mhh-btn.mhh-ghost:hover { background: var(--teal); color: #fff; }
-.mhh-root .mhh-btn.mhh-calc { flex: 1 0 100%; justify-content: center; background: var(--teal); color: white; padding: 0 10px; }
+.mhh-root .mhh-btn.mhh-calc { grid-column: 1 / -1; background: var(--teal); color: white; padding: 0 10px; }
 .mhh-root .mhh-btn.mhh-calc:hover { background: #014c56; }
 .mhh-root .mhh-calc svg { width: 19px; height: 21px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .mhh-root .mhh-btn:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
