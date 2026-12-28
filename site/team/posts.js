@@ -4,7 +4,9 @@ const root=document.getElementById("posts"),$=s=>root.querySelector(s);
 const labels={irk:"Есть клиент в Иркутске",uud:"Есть клиент в Улан-Удэ",joint:"Совместная сделка",vvo:"Есть клиент во Владивостоке",bonus:"Программа «Бонус»",client:"Заявка по объекту",link:"Открыть ссылку",calculator:"Ипотечный калькулятор",redcat:"Перейти в RedCat",manager:"Связаться с менеджером",file:"Открыть презентацию",comments:"Комментарии"};
 const auto=k=>["irk","uud","joint","vvo","bonus","client","comments"].includes(k);
 const sets={"Межгород":["irk","uud","joint"],"Иркутск":["irk","joint","file","redcat"],"Бонус":["bonus","manager"]};
-const calculatorURL="https://maklerhub.ru/calculator/";
+const calculatorURL="https://max.ru/id0300020791_1_bot?startapp=calculator";
+const isCalculator=b=>b.key==="calculator"||b.url===calculatorURL||(b.key==="link"&&b.url==="https://maklerhub.ru/calculator/");
+const maxButton=b=>isCalculator(b)?{key:"link",text:b.text,url:calculatorURL}:b;
 const calculatorButton=()=>make("calculator");
 const redcatURL="https://redcat.ai/q/VWHTK6";
 const make=k=>({key:k,text:labels[k],url:k==="calculator"?calculatorURL:k==="redcat"?redcatURL:""});
@@ -16,7 +18,7 @@ function pinned(){
  }catch{}
  return [make("redcat")]
 }
-const identity=x=>JSON.stringify([x.key,auto(x.key)||x.key==="redcat"?"":x.url.trim()]);
+const identity=x=>isCalculator(x)?"calculator":JSON.stringify([x.key,auto(x.key)||x.key==="redcat"?"":x.url.trim()]);
 function storePins(list){
  try{localStorage.setItem(pinKey,JSON.stringify(list));shared?.mark("pins");return true}
  catch{alert("Не удалось сохранить закрепления в браузере.");return false}
@@ -123,6 +125,7 @@ function mountSelf35(){
        catch{info("Проверьте ссылку HTTPS у кнопки «"+b.text+"».");return}
      }
    }
+   if(model.buttons.filter(isCalculator).length>1)return info("Оставьте одну кнопку калькулятора.");
    if(new Set(model.buttons.filter(b=>auto(b.key)).map(b=>b.key)).size!==model.buttons.filter(b=>auto(b.key)).length){info("Оставьте одну кнопку каждого типа заявки.");return}
    if(!save())return;
    // Публичная публикация защищена по ID черновика в серверной очереди.
@@ -173,7 +176,7 @@ function mountSelf35(){
      const cfg=settings(), files=album.slice();
      if(files.length>limit()||bytesOf(files)>totalBytes)throw Error("Проверьте количество и объём вложений.");
      const prior=mode==="self"&&loadPending();
-     const item=prior?prior.item:structuredClone({id:model.id,title:model.title,city:model.city,project:model.project,developer:model.developer,body:model.body,erid:model.erid,buttons:model.buttons.map(b=>b.key==="calculator"?{key:"link",text:b.text,url:calculatorURL}:b),request:crypto.randomUUID(),action:mode});
+     const item=prior?prior.item:structuredClone({id:model.id,title:model.title,city:model.city,project:model.project,developer:model.developer,body:model.body,erid:model.erid,buttons:model.buttons.map(maxButton),request:crypto.randomUUID(),action:mode});
      if(!prior){
        if(mode==="channel"&&laterMode)item.schedule=Date.parse(model.date+":00+08:00");
        if(editing){item.editRun=editing.run;item.rev49=editing.rev;item.keepMedia=!!editing.media&&!files.length}
@@ -296,6 +299,7 @@ function open49(draft,entry=null){
  }
  if(entry)recover50.delete(entry.run);
  editing=entry;model=structuredClone(draft);
+ if(!entry)model.buttons=model.buttons.map(b=>isCalculator(b)?{...b,key:"calculator",url:calculatorURL}:b);
  if(!entry)for(const x of model.buttons)if(x.key==="redcat"&&!x.url)x.url=redcatURL;
  render(true);$("#editor49").showModal();$("#editor49").scrollTop=0;
 }
@@ -584,7 +588,7 @@ ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" pla
  model.buttons=sets[k]?sets[k].map(make):cache.sets[+k.slice(5)].buttons.map(b=>b.key==="redcat"?{...b,url:redcatURL}:structuredClone(b));save();draw()};
  $("#psave").onclick=()=>{const name=prompt("Название набора");if(name?.trim()){cache.sets.push({name:name.trim(),buttons:structuredClone(model.buttons)});if(persist()&&shared)shared.mark("set:"+shared.setId(cache.sets.at(-1)));$("#pset").add(new Option(name.trim(),"saved"+(cache.sets.length-1)))}};
  $("#pcalc").onclick=()=>{
-   const i=model.buttons.findIndex(b=>b.url===calculatorURL);
+   const i=model.buttons.findIndex(isCalculator);
    if(i>=0){draw(i);return info("Калькулятор уже добавлен.")}
    if(model.buttons.length>=10)return info("В этом редакторе до 10 кнопок.");
    model.buttons.push(calculatorButton());save();draw(model.buttons.length-1)
@@ -740,7 +744,7 @@ function draw(open=-1){
  }
  $("#prows").innerHTML=model.buttons.map((x,i)=>`<details class="prow" ${open===i?"open":""}><summary><span>${e(x.text||"Кнопка "+(i+1))}</span> <button type="button" data-pin></button></summary><div class="ptop"><b>Порядок</b><div>${["↑","↓","Убрать из поста"].map((t,j)=>'<button data-move="'+j+'" '+((j===0&&!i)||(j===1&&i===model.buttons.length-1)?"disabled":"")+'>'+t+'</button>').join(" ")}</div></div>
  <div class="pgrid"><label>Действие<select data-k="key">${Object.entries(labels).map(([k,v])=>option(k,v,x.key)).join("")}</select></label><label>Подпись<input data-k="text" maxlength="60" value="${e(x.text)}"></label></div>
- ${x.key==="calculator"?"<small>"+calculatorURL+"</small>":x.key==="redcat"&&x.url===redcatURL?'<small>'+redcatURL+'</small>':x.key==="comments"?'<small>Откроется обсуждение этой публикации в MAX.</small>':auto(x.key)?'<small>Откроется форма MAX. Лид появится после отправки. Город и ЖК укажите в дополнительных настройках.</small>':'<label>Ссылка HTTPS<input data-k="url" placeholder="https://" value="'+e(x.url)+'"></label>'}</details>`).join("");
+ ${x.key==="calculator"?"<small>Калькулятор откроется внутри MAX.</small>":x.key==="redcat"&&x.url===redcatURL?'<small>'+redcatURL+'</small>':x.key==="comments"?'<small>Откроется обсуждение этой публикации в MAX.</small>':auto(x.key)?'<small>Откроется форма MAX. Лид появится после отправки. Город и ЖК укажите в дополнительных настройках.</small>':'<label>Ссылка HTTPS<input data-k="url" placeholder="https://" value="'+e(x.url)+'"></label>'}</details>`).join("");
  root.querySelectorAll(".prow").forEach((row,i)=>{
  const x=model.buttons[i],pin=row.querySelector("[data-pin]");
  mark(pin,x);pin.onclick=ev=>{ev.preventDefault();ev.stopPropagation();togglePin(x,i)};

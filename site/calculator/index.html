@@ -98,6 +98,19 @@ button:focus-visible,input:focus,select:focus{outline-color:var(--sea)}
 }
 @media print{header.brand{margin-bottom:10px;padding:5px 0}header.brand button{display:none!important}.guided article{box-shadow:none}#out .hero,.hero{background:white;color:black}.hero span{color:var(--deep)}}
 </style>
+<script>
+if(new URLSearchParams(location.search).get("max")==="1"){
+ document.documentElement.classList.add("in-max");
+ const bridge=document.createElement("script");
+ bridge.src="https://st.max.ru/js/max-web-app.js";
+ bridge.onload=()=>{window.WebApp?.ready?.()};
+ document.head.append(bridge)
+}
+</script>
+<style>
+.in-max #mini{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+@media(max-width:800px){.in-max main:not(.guided){padding-bottom:calc(96px + env(safe-area-inset-bottom))}}
+</style>
 <main class=guided><header class="brand"><a href="../" aria-label="Маклер.Хаб — на главную"><img src="../img/logo.png" width="360" height="133" alt="Маклер.Хаб"><span>Ипотека и инвестиции</span></a><div><button onclick="restart()">Сбросить</button> <button id=printBtn onclick="print()">Печать</button></div></header>
 <h1>Ипотечный калькулятор</h1><nav id=modeBar><button onclick="guidedMode(true)">Пошагово</button><button onclick="guidedMode(false)">Все поля</button></nav>
 

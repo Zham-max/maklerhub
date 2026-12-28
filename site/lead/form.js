@@ -1,6 +1,11 @@
 (()=>{
 "use strict";
 const $=id=>document.getElementById(id),app=window.WebApp;
+const launch=new URLSearchParams(location.hash.slice(1));
+const start=app?.initDataUnsafe?.start_param||new URLSearchParams(app?.initData||launch.get("WebAppData")||"").get("start_param")||launch.get("WebAppStartParam")||new URLSearchParams(location.search).get("WebAppStartParam");
+if(start==="calculator"){
+ location.replace("/calculator/?max=1");return
+}
 if(app?.initData&&new URLSearchParams(app.initData).get("start_param")==="team"){
  location.replace("/team/#WebAppData="+encodeURIComponent(app.initData));return
 }
