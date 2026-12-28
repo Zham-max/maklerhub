@@ -1,11 +1,13 @@
 window.mountPosts=function({shared,state,uid,sv,esc:e,show,maxCall}){
 const root=document.getElementById("posts"),$=s=>root.querySelector(s);
 
-const labels={irk:"Есть клиент в Иркутске",uud:"Есть клиент в Улан-Удэ",joint:"Совместная сделка",vvo:"Есть клиент во Владивостоке",bonus:"Программа «Бонус»",client:"Заявка по объекту",link:"Открыть ссылку",redcat:"Перейти в RedCat",manager:"Связаться с менеджером",file:"Открыть презентацию",comments:"Комментарии"};
+const labels={irk:"Есть клиент в Иркутске",uud:"Есть клиент в Улан-Удэ",joint:"Совместная сделка",vvo:"Есть клиент во Владивостоке",bonus:"Программа «Бонус»",client:"Заявка по объекту",link:"Открыть ссылку",calculator:"Ипотечный калькулятор",redcat:"Перейти в RedCat",manager:"Связаться с менеджером",file:"Открыть презентацию",comments:"Комментарии"};
 const auto=k=>["irk","uud","joint","vvo","bonus","client","comments"].includes(k);
 const sets={"Межгород":["irk","uud","joint"],"Иркутск":["irk","joint","file","redcat"],"Бонус":["bonus","manager"]};
+const calculatorURL="https://maklerhub.ru/calculator/";
+const calculatorButton=()=>make("calculator");
 const redcatURL="https://redcat.ai/q/VWHTK6";
-const make=k=>({key:k,text:labels[k],url:k==="redcat"?redcatURL:""});
+const make=k=>({key:k,text:labels[k],url:k==="calculator"?calculatorURL:k==="redcat"?redcatURL:""});
 const pinKey="mh_max_pinned_buttons_v1";
 function pinned(){
  try{
@@ -171,7 +173,7 @@ function mountSelf35(){
      const cfg=settings(), files=album.slice();
      if(files.length>limit()||bytesOf(files)>totalBytes)throw Error("Проверьте количество и объём вложений.");
      const prior=mode==="self"&&loadPending();
-     const item=prior?prior.item:structuredClone({id:model.id,title:model.title,city:model.city,project:model.project,developer:model.developer,body:model.body,erid:model.erid,buttons:model.buttons,request:crypto.randomUUID(),action:mode});
+     const item=prior?prior.item:structuredClone({id:model.id,title:model.title,city:model.city,project:model.project,developer:model.developer,body:model.body,erid:model.erid,buttons:model.buttons.map(b=>b.key==="calculator"?{key:"link",text:b.text,url:calculatorURL}:b),request:crypto.randomUUID(),action:mode});
      if(!prior){
        if(mode==="channel"&&laterMode)item.schedule=Date.parse(model.date+":00+08:00");
        if(editing){item.editRun=editing.run;item.rev49=editing.rev;item.keepMedia=!!editing.media&&!files.length}
@@ -519,7 +521,7 @@ ${field("title","Название для команды",'maxlength="90" placeho
  <div class="ptop"><b>Текст публикации</b><div><button data-wrap="b"><b>Ж</b></button> <button data-wrap="i"><i>К</i></button> <button data-wrap="emoji">🏠</button></div></div> <textarea id="pbody" data-field="body" aria-label="Текст публикации" maxlength="4000" rows="5" placeholder="Введите текст публикации…">${e(model.body)}</textarea>
 <div class="ptop"><div class="pattach"><button data-accept="image/jpeg,image/png,image/webp">Фото</button><button data-accept="video/mp4">Видео</button><button data-accept="application/pdf">Файл</button></div><small id="pcounter"></small></div>
 <input hidden id="pfile" type="file"><div id="pattached"></div>
-<div class="punit"><div class="ptop"><b>Кнопки</b><button id="padd">＋ Добавить кнопку</button></div><div id="prows"></div></div>
+<div class="punit"><div class="ptop"><b>Кнопки</b><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" id="pcalc">＋ Калькулятор</button> <button id="padd">＋ Добавить кнопку</button></div></div><div id="prows"></div></div>
 <div class="punit" ${editing?"hidden":""}><div class="ptop"><b>Время публикации</b><div class="ptabs"><button id="pnow">Сейчас</button><button id="plater">Запланировать</button></div></div>
 <div id="pdate">${field("date","Дата и время · Иркутск (UTC+8)",'type="datetime-local"')}<small>Отправка по времени Иркутска после подтверждения.</small></div></div>
 ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" placeholder="Если требуется"')}
@@ -581,6 +583,12 @@ ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" pla
  $("#pset").onchange=ev=>{const k=ev.target.value;if(!k)return;
  model.buttons=sets[k]?sets[k].map(make):cache.sets[+k.slice(5)].buttons.map(b=>b.key==="redcat"?{...b,url:redcatURL}:structuredClone(b));save();draw()};
  $("#psave").onclick=()=>{const name=prompt("Название набора");if(name?.trim()){cache.sets.push({name:name.trim(),buttons:structuredClone(model.buttons)});if(persist()&&shared)shared.mark("set:"+shared.setId(cache.sets.at(-1)));$("#pset").add(new Option(name.trim(),"saved"+(cache.sets.length-1)))}};
+ $("#pcalc").onclick=()=>{
+   const i=model.buttons.findIndex(b=>b.url===calculatorURL);
+   if(i>=0){draw(i);return info("Калькулятор уже добавлен.")}
+   if(model.buttons.length>=10)return info("В этом редакторе до 10 кнопок.");
+   model.buttons.push(calculatorButton());save();draw(model.buttons.length-1)
+ };
  $("#padd").onclick=()=>{if(model.buttons.length>=10)return info("В этом редакторе до 10 кнопок.");model.buttons.push(make("client"));save();draw(model.buttons.length-1)};
  root.querySelectorAll("[data-wrap]").forEach(btn=>btn.onclick=()=>{
  const a=$("#pbody"),k=btn.dataset.wrap,part=a.value.slice(a.selectionStart,a.selectionEnd)||"текст";
@@ -732,7 +740,7 @@ function draw(open=-1){
  }
  $("#prows").innerHTML=model.buttons.map((x,i)=>`<details class="prow" ${open===i?"open":""}><summary><span>${e(x.text||"Кнопка "+(i+1))}</span> <button type="button" data-pin></button></summary><div class="ptop"><b>Порядок</b><div>${["↑","↓","Убрать из поста"].map((t,j)=>'<button data-move="'+j+'" '+((j===0&&!i)||(j===1&&i===model.buttons.length-1)?"disabled":"")+'>'+t+'</button>').join(" ")}</div></div>
  <div class="pgrid"><label>Действие<select data-k="key">${Object.entries(labels).map(([k,v])=>option(k,v,x.key)).join("")}</select></label><label>Подпись<input data-k="text" maxlength="60" value="${e(x.text)}"></label></div>
- ${x.key==="redcat"&&x.url===redcatURL?'<small>'+redcatURL+'</small>':x.key==="comments"?'<small>Откроется обсуждение этой публикации в MAX.</small>':auto(x.key)?'<small>Откроется форма MAX. Лид появится после отправки. Город и ЖК укажите в дополнительных настройках.</small>':'<label>Ссылка HTTPS<input data-k="url" placeholder="https://" value="'+e(x.url)+'"></label>'}</details>`).join("");
+ ${x.key==="calculator"?"<small>"+calculatorURL+"</small>":x.key==="redcat"&&x.url===redcatURL?'<small>'+redcatURL+'</small>':x.key==="comments"?'<small>Откроется обсуждение этой публикации в MAX.</small>':auto(x.key)?'<small>Откроется форма MAX. Лид появится после отправки. Город и ЖК укажите в дополнительных настройках.</small>':'<label>Ссылка HTTPS<input data-k="url" placeholder="https://" value="'+e(x.url)+'"></label>'}</details>`).join("");
  root.querySelectorAll(".prow").forEach((row,i)=>{
  const x=model.buttons[i],pin=row.querySelector("[data-pin]");
  mark(pin,x);pin.onclick=ev=>{ev.preventDefault();ev.stopPropagation();togglePin(x,i)};
