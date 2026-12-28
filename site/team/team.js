@@ -3427,7 +3427,8 @@
     window.addEventListener("mh-section54",tick54);
     window.addEventListener("focus", wake);
   } else {
-    setSt("На устройстве · без синхронизации");
+    setSt(window.teamNeedsWorkspace?"Нет доступа к общей базе":"Нет связи · повторяю подключение");
+
     localCopy = JSON.stringify(S);
     window.addEventListener("storage", (e) => {
       if (e.key === "team_alerts") {

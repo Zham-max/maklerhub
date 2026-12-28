@@ -74,7 +74,7 @@ async function syncLive(force=false){
  if(document.hidden||!navigator.onLine||syncing)return;
  if(!ready()||editingKeys.size||dlg.open){schedule54();return}
  const secret=pair();
- if(!secret){showSync("Подключите MAX в разделе «Публикации MAX» → «Дополнительные настройки»");return}
+ if(!secret){showSync(window.teamNeedsWorkspace?"Доступна копия на устройстве":"Ожидаем подключения к базе");return}
  if(Date.now()-lastAttempt<(force?1500:root.hidden?30000:delay54)){schedule54();return}
  syncing=true;lastAttempt=Date.now();const requestVersion=mutationVersion;
  try{

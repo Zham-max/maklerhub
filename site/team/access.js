@@ -2,9 +2,11 @@
 window.openTeam58=async function(api,boot){
  if(!api)return boot(false);
  const endpoint=new URL(api);endpoint.search="?mh58=1";
- const args=new URLSearchParams(location.hash.slice(1)),raw=args.get("WebAppData");
+ const args=new URLSearchParams(location.hash.slice(1));
+ const raw=args.get("WebAppData")||window.WebApp?.initData||"";
  let invite=args.get("team")||"";
  const fromMax=raw&&new URLSearchParams(raw).get("start_param")==="team";
+ if(raw)history.replaceState(null,"",location.pathname);
 
  const key="team59.workspace";
  let token="",stopped=false;
@@ -30,18 +32,20 @@ window.openTeam58=async function(api,boot){
    const iv=crypto.getRandomValues(new Uint8Array(12));
    const bytes=await crypto.subtle.encrypt({name:"AES-GCM",iv},aes,new TextEncoder().encode(JSON.stringify(value)));
    await device("save",{aes,iv,bytes})
+   localStorage.setItem("team59.ready",String(Date.now()))
  }
  async function saved(){
-   const tab=sessionStorage.getItem(key);
+   let tab="";
+   try{tab=sessionStorage.getItem(key)||""}catch{}
    const item=await device("read").catch(()=>null);
    if(!item)return tab||"";
    const value=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:item.iv},item.aes,item.bytes));
    if(!value.startsWith("{"))return value;
    const cached=JSON.parse(value);
-   if(!invite&&!fromMax&&(!tab||tab===cached.token))invite=cached.invite||"";
+   if(!invite&&(!tab||tab===cached.token))invite=cached.invite||"";
    return tab||cached.token
  }
- function local(){boot(false)}
+
  async function forget(){
    history.replaceState(null,"",location.pathname);
    sessionStorage.removeItem(key);sessionStorage.removeItem("mh41_pair");
@@ -50,7 +54,7 @@ window.openTeam58=async function(api,boot){
  }
  function start(){
    if(invite||fromMax)history.replaceState(null,"",location.pathname);
-   sessionStorage.removeItem("mh41_pair");
+   try{sessionStorage.removeItem("mh41_pair")}catch{}
    window.team58={user:"team",async request(url,options={}){
      const u=new URL(url),q=u.searchParams;
      if(u.origin!==endpoint.origin||u.pathname!==endpoint.pathname)throw Error("TEAM endpoint");
@@ -78,28 +82,64 @@ window.openTeam58=async function(api,boot){
      menu.insertBefore(copy,btn)
    }
  }
- try{
-   token=await saved().catch(()=>"");
-   if(!invite&&!fromMax&&!token){
-     const result=await call({op:"probe"});
-     return result.err==="key"||result.active===false?boot(true):local()
+ let launched=false,retrying=false,timer,attempts=0;
+ const connected=()=>{
+   clearTimeout(timer);
+   if(launched){
+     // Restart with the saved workspace after the browser was offline.
+     location.reload();
+     return
    }
-   const result=await call({op:"open",invite,init:fromMax?raw:"",token:args.has("team")||fromMax?"":token});
-   if(result.err==="key")return boot(true);
-   if(result.ok){
-     if(result.token){
-       token=result.token;
-       try{sessionStorage.setItem(key,token)}catch{}
-       if(!fromMax)await remember({token,invite}).catch(()=>{})
+   launched=true;
+   start()
+ };
+ async function connect(){
+   if(retrying)return;
+   retrying=true;
+   clearTimeout(timer);
+   let result;
+   try{
+     token=await saved().catch(()=>"");
+     let previous="";
+     try{if(!token&&!invite&&!fromMax)previous=sessionStorage.getItem("mh41_pair")||""}catch{}
+     if(!invite&&!fromMax&&!token&&!previous){
+       result=await call({op:"probe"});
+     }else{
+       result=await call({op:"open",invite,init:fromMax?raw:"",token,previous});
+       if(!result.ok&&token&&(fromMax||args.has("team"))){
+         result=await call({op:"open",token})
+       }
      }
-     return start()
+     if(result.err==="key"||result.active===false){
+       if(launched)return location.reload();
+       launched=true;return boot(true)
+     }
+     if(result.ok){
+       if(result.token){
+         token=result.token;
+         try{sessionStorage.setItem(key,token)}catch{}
+         await remember({token,invite}).catch(()=>{})
+       }
+       return connected()
+     }
+     if(result.auth58!==false&&result.active!==true)throw Error("TEAM");
+   }catch{
+     if(!launched){
+       launched=true;
+       boot(false)
+     }
+     timer=setTimeout(connect,Math.min(60000,3000*2**Math.min(5,attempts++)));
+     return
+   }finally{retrying=false}
+   if(!launched){
+     window.teamNeedsWorkspace=true;
+     launched=true;boot(false)
    }
-   if(result.auth58===false&&!args.has("team")&&!fromMax){
-     sessionStorage.removeItem(key);
-     await device("forget").catch(()=>{})
-   }
- }catch{
-   window.addEventListener("online",()=>location.reload(),{once:true})
  }
- return local()
+ window.addEventListener("online",()=>{if(!window.team58)connect()});
+ window.addEventListener("storage",e=>{
+   if(e.key==="team59.ready"&&!window.team58)connect()
+ });
+
+ await connect()
 };
