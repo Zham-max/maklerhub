@@ -1,6 +1,9 @@
 (()=>{
 "use strict";
 const $=id=>document.getElementById(id),app=window.WebApp;
+if(app?.initData&&new URLSearchParams(app.initData).get("start_param")==="team"){
+ location.replace("/team/#WebAppData="+encodeURIComponent(app.initData));return
+}
 const endpoint="https://script.google.com/macros/s/AKfycbwPZ63b8VVdmyiZOElytRnPbXFL4ycveNDJwBJKHp0BiWi5T-nv0MUMvmPfzCy0Y1kK/exec?mh35=self&mh44=1";
 const choices=[...document.querySelectorAll(".choices fieldset")];
 for(const group of choices)for(const button of group.querySelectorAll("button")){

@@ -43,7 +43,7 @@ function showSync(message){
  const node=root.querySelector("#lmaxStatus");if(node)node.textContent=message;
 }
 const rpcLead=maxCall;
-function pair(){return sessionStorage.getItem("mh41_pair")||""}
+function pair(){return (window.team58?.user||sessionStorage.getItem("mh41_pair"))||""}
 // Один и тот же лид в разных браузерах должен создавать задачу с одним ID.
 function maxId(key){
  let h=0;
@@ -56,7 +56,7 @@ function applyLiveRows(list){
  const byKey=new Map(rows().map(x=>[x.serverKey,x])),byEvent=new Map(rows().map(x=>[x.eventKey,x]));
  for(let live of list){
    if(!live||!live.key||deletedKeys.has(live.key)||!live.fields||!Number.isSafeInteger(live.revision))continue;
-   const old=byKey.get(live.key)||byEvent.get(live.eventKey);
+   const old=byKey.get(live.key)||(live.eventKey&&byEvent.get(live.eventKey));
    if(old&&Number.isSafeInteger(old.serverRev)&&old.serverRev>=live.revision)continue;
    if(!old&&(!state().team.some(m=>m.id===live.fields.owner))){
      // При отсутствии сотрудника используем доступного ответственного на этой доске.
@@ -96,6 +96,8 @@ async function syncLive(force=false){
 }
 {
  window.addEventListener("online",()=>syncLive(true));
+ window.addEventListener("pageshow",()=>syncLive(true));
+ window.addEventListener("focus",()=>syncLive(true));
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncLive(true);else clearTimeout(leadTimer54)});
  window.addEventListener("mh-team-ready",()=>syncLive(true),{once:true});
  window.addEventListener("mh-max-connected",()=>syncLive(true));
@@ -119,6 +121,7 @@ const options=(list,v)=>list.map(a=>{const [id,label]=Array.isArray(a)?a:[a,a];r
 const now=()=>new Date().toISOString(),local=t=>new Date(+t+28800000).toISOString().slice(0,16),fmt=s=>new Date(s).toLocaleString("ru-RU",{timeZone:"Asia/Irkutsk",dateStyle:"short",timeStyle:"short"});
 const due=()=>local(Date.now()+900000);
 function syncTask(x,old){
+ if(!x.deadline)return false;
  const s=state(),closed=stages.indexOf(x.stage)===3;
  let task=s.tasks.find(t=>t.leadId===x.id);
  if(!task&&!closed){task={id:x.serverKey?x.id:uid(),leadId:x.id,lvl:0,done:false};s.tasks.push(task)}
@@ -276,12 +279,13 @@ function render(){
  }
  if(changed)sv();
  const groups={city:cities,project:[...new Set(rows().map(x=>x.project).filter(Boolean))],owner:members(),source:sources,stage:stages};
- root.innerHTML='<div class="lsub" id="lmaxStatus" role="status">'+e(syncMessage)+'</div><div class="lsub" data-shared56></div><div class="lbar"><h2>Заявки риелторов</h2><button id="ladd" class="lprimary">＋ Новый лид</button></div><div class="lstats">'+stages.map(k=>[k,0]).map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join("")+'</div><div class="lfilters"><input type="search" placeholder="Поиск по заявкам" aria-label="Поиск" value="'+e(filters.query||"")+'">'+Object.keys(groups).map(k=>'<select aria-label="'+fields[k]+'" data-filter="'+k+'"><option value="">'+fields[k]+'</option>'+options(groups[k],filters[k])+'</select>').join("")+'<button id="lreset">Сбросить</button></div><div class="lbar"><div><button aria-pressed="'+!board+'">Таблица</button> <button aria-pressed="'+board+'">Доска</button></div><span id="lcount"></span></div><div id="larea"></div>';
+ root.innerHTML='<div class="lsub" id="lmaxStatus" role="status">'+e(syncMessage)+'</div><div class="lsub" data-shared56></div><div class="lsub" id="leadTotals58"></div><div class="lbar"><h2>Заявки риелторов</h2><button id="ladd" class="lprimary">＋ Новый лид</button></div><div class="lstats">'+stages.map(k=>[k,0]).map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join("")+'</div><div class="lfilters"><input type="search" placeholder="Поиск по заявкам" aria-label="Поиск" value="'+e(filters.query||"")+'">'+Object.keys(groups).map(k=>'<select aria-label="'+fields[k]+'" data-filter="'+k+'"><option value="">'+fields[k]+'</option>'+options(groups[k],filters[k])+'</select>').join("")+'<button id="lreset">Сбросить</button></div><div class="lbar"><div><button aria-pressed="'+!board+'">Таблица</button> <button aria-pressed="'+board+'">Доска</button></div><span id="lcount"></span></div><div id="larea"></div>';
  root.querySelector("#ladd").onclick=()=>edit();
  root.querySelector("input").oninput=ev=>{filters.query=ev.target.value;content()};
  root.querySelectorAll("[data-filter]").forEach(sel=>sel.onchange=()=>{filters[sel.dataset.filter]=sel.value;content()});
  root.querySelector("#lreset").onclick=()=>{Object.keys(filters).forEach(k=>delete filters[k]);render()};
  root.querySelectorAll("[aria-pressed]").forEach((b,i)=>b.onclick=()=>{board=!!i;render()});
+ root.querySelector("#leadTotals58").textContent="Из MAX: "+cards.filter(x=>x.serverKey).length+" · Вручную: "+cards.filter(x=>!x.serverKey&&!x.demo).length;
  shared?.paint();content()
 }
 window.addEventListener("mh56-data",event=>{

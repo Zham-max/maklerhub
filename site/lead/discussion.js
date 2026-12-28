@@ -145,7 +145,7 @@ function open(root,data,call,admin=false,show){
 }
 let session="";
 function team(root,rpc,show){
- const code=sessionStorage.getItem("mh41_pair");
+ const code=(window.team58?.user||sessionStorage.getItem("mh41_pair"));
  if(!code){root.replaceChildren(el("p","Подключите MAX в дополнительных настройках публикаций."),btn("Публикации MAX",()=>show("posts")));return}
  if(session===code&&root.querySelector("select"))return;
  session=code;
@@ -177,7 +177,7 @@ function team(root,rpc,show){
  root.replaceChildren(line,info,panel);select.onchange=()=>load(false);load(true)
 }
 window.addEventListener("mh-max-connected",()=>{
- if(session!==sessionStorage.getItem("mh41_pair"))document.getElementById("discussion")?.replaceChildren()
+ if(session!==(window.team58?.user||sessionStorage.getItem("mh41_pair")))document.getElementById("discussion")?.replaceChildren()
 });
 window.addEventListener("mh-max-disconnected",()=>{session="";document.getElementById("discussion")?.replaceChildren()});
 window.mhDiscussion={open,team};

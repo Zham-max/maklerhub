@@ -1,7 +1,7 @@
 // TEAM shared drafts, button sets and manual leads. The MAX credential stays in this tab.
 window.createTeamShared56=function(api,request){
  const drafts="mh_max_drafts34",leads="mh43_manual",pins="mh_max_pinned_buttons_v1",ledger="mh56_sync_v1";
- const pair=()=>sessionStorage.getItem("mh41_pair");
+ const pair=()=>(window.team58?.user||sessionStorage.getItem("mh41_pair"));
  const read=(key,fallback)=>JSON.parse(localStorage.getItem(key)??"null")??fallback;
  const book=()=>read(ledger,{});
  const write=(key,value)=>localStorage.setItem(key,JSON.stringify(value));

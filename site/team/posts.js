@@ -103,7 +103,7 @@ function mountSelf35(){
    localStorage.setItem(pendingKey(),JSON.stringify({endpoint:pending.endpoint,item:{id:pending.item.id,action:pending.item.action,request:pending.item.request}}));
  }
 
- pin.value=sessionStorage.getItem("mh41_pair")||"";
+ pin.value=(window.team58?.user||sessionStorage.getItem("mh41_pair"))||"";
  const finish=(message)=>{busy=false;btn.disabled=false;$("#pselfCancel").disabled=false;status.textContent=message};
  $("#pselfCancel").onclick=()=>dialog.close();
  function offer(action){
@@ -145,11 +145,12 @@ function mountSelf35(){
  };
  dialog.oncancel=ev=>{if(busy)ev.preventDefault()};
  function settings(){
+   if(window.team58)return {endpoint:"",secret:window.team58.user};
    const secret=pin.value.trim();
      if(!/^mh35_[a-f0-9]{32}$/.test(secret)){
        $("#pselfSetup").hidden=false;$("#pselfSetup").open=true;throw Error("Укажите код mh35_pair.")
      }
-     if(sessionStorage.getItem("mh41_pair")!==secret){sessionStorage.setItem("mh41_pair",secret);window.dispatchEvent(new Event("mh-max-connected"))}
+     if((window.team58?.user||sessionStorage.getItem("mh41_pair"))!==secret){sessionStorage.setItem("mh41_pair",secret);window.dispatchEvent(new Event("mh-max-connected"))}
    return {endpoint:"",secret};
  }
  function updatePublishControls(){
@@ -281,7 +282,7 @@ async function execute50(job){
  }finally{active50.delete(key)}
 }
 let currentTab="calendar",historyVersion=0,editing=null,laterMode=false;
-const secret49=()=>sessionStorage.getItem("mh41_pair")||"";
+const secret49=()=>(window.team58?.user||sessionStorage.getItem("mh41_pair"))||"";
 const date49=at=>new Date(at).toLocaleString("ru-RU",{timeZone:"Asia/Irkutsk",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 const label49=()=>editing?"Сохранить и обновить в канале":laterMode?"Запланировать":"Опубликовать";
 function open49(draft,entry=null){
@@ -545,6 +546,7 @@ ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" pla
    for(const b of root.querySelectorAll("[data-tab49]"))b.setAttribute("aria-pressed",String(b.dataset.tab49===currentTab));
  }
  shared?.paint();mountSelf35();
+ if(window.team58)for(const el of [$("#maxCode").closest("label"),$("#maxConnect"),$("#maxForget"),$("#maxInfo"),$("#pselfSetup")])el.hidden=true;
  for(const tab of root.querySelectorAll("[data-tab49]"))tab.onclick=()=>tab49(tab.dataset.tab49);
  $("#exit49").onclick=$("#dismiss49").onclick=()=>$("#editor49").close();
  $("#editor49").onclose=()=>{shared?.schedule();$("#pview").querySelector("video")?.pause();tab49(currentTab)};
