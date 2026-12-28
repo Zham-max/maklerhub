@@ -693,7 +693,7 @@
     CHEM = ["👍", "❤️", "😂", "🔥", "✅"];
   function chMe() {
     try {
-      return window.team58?.user || localStorage.getItem("mh_me") || "";
+      return localStorage.getItem("mh_me") || "";
     } catch (e) {
       return "";
     }
@@ -1095,7 +1095,6 @@
       }).join("") +
       '</select></div><div id="chq"></div><div id="chf" class="chf"></div><div class="chc"><label class="act alt cat" title="Прикрепить файл или фото">📎<input type="file" multiple hidden data-chfile></label><textarea id="cht" maxlength="2000" rows="1" placeholder="Сообщение или @имя…" aria-label="Сообщение"></textarea><button class="act" data-chsend>Отправить</button></div><p class="chs" id="chst" role="status"></p><p class="chh">Нажмите на сообщение: реакция, ответ, удаление. Enter — отправить, Shift+Enter — новая строка. Фото можно вставить из буфера или перетащить в окно.</p></div>';
     var t = $("cht");
-    if(window.team58&&$("chme"))$("chme").disabled=true;
     t.value = dv;
     chGrow(t);
     chFiles();
@@ -1218,7 +1217,6 @@
   document.addEventListener("change", function (e) {
     var t = e.target;
     if (t.id === "chme") {
-      if(window.team58){t.value=window.team58.user;return}
       try {
         localStorage.setItem("mh_me", t.value);
       } catch (x) {}

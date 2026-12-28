@@ -253,7 +253,7 @@ function content(){
  const badge=x=>'<span class="lbadge" style="--lc:'+colors[stages.indexOf(x.stage)]+'">'+e(x.stage)+'</span>';
  const line=x=>'<b>'+e(x.name)+'</b><small>№'+x.id+' · '+e(x.source)+' · '+e(x.kind)+(x.postTitle?' · '+e(x.postTitle):'')+'</small>';
  const place=x=>e(x.project||"ЖК не выбран")+'<small>'+e(x.city)+'</small>';
- const next=x=>stages.indexOf(x.stage)===3?"Завершено":e(x.action)+'<small class="'+(x.deadline<local(Date.now())?'llate':'')+'">'+e(x.deadline.replace("T"," "))+'</small>';
+ const next=x=>stages.indexOf(x.stage)===3?"Завершено":e(x.action||"Действие не указано")+'<small class="'+(x.deadline&&x.deadline<local(Date.now())?'llate':'')+'">'+(x.deadline?e(String(x.deadline).replace("T"," ")):"Срок не указан")+'</small>';
  if(!board&&!data.length){area.innerHTML='<div class="lempty">Нет заявок по выбранным условиям</div>';return}
  area.innerHTML=board?'<div class="lboard">'+stages.map((s,i)=>{
  const items=data.filter(x=>x.stage===s);
