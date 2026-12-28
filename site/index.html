@@ -152,6 +152,9 @@ p.addEventListener('click',function(e){if(e.target.tagName==='A'){p.classList.re
 .mhh-root .mhh-btn.mhh-fill:hover { background: #9d5f27; }
 .mhh-root .mhh-btn.mhh-ghost { border: 1.5px solid var(--teal); color: var(--teal); }
 .mhh-root .mhh-btn.mhh-ghost:hover { background: var(--teal); color: #fff; }
+.mhh-root .mhh-btn.mhh-calc { flex: 1 0 100%; justify-content: center; background: var(--teal); color: white; padding: 0 10px; }
+.mhh-root .mhh-btn.mhh-calc:hover { background: #014c56; }
+.mhh-root .mhh-calc svg { width: 19px; height: 21px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .mhh-root .mhh-btn:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
 .mhh-root .mhh-lead { margin: 0; font-family: var(--display); font-weight: 400; font-size: 16px; line-height: 1.6;
   color: var(--body); max-width: 420px; }
@@ -195,6 +198,7 @@ p.addEventListener('click',function(e){if(e.target.tagName==='A'){p.classList.re
     <div class="mhh-btns">
       <a class="mhh-btn mhh-fill" href="#b455">Я риелтор <span aria-hidden="true">→</span></a>
       <a class="mhh-btn mhh-ghost" href="#b459">Я застройщик <span aria-hidden="true">→</span></a>
+      <a class="mhh-btn mhh-calc" href="/calculator/"><svg aria-hidden="true" viewBox="0 0 20 22"><rect x="2" y="1" width="16" height="20" rx="3"/><path d="M5.5 5h9v3h-9zM6 12h.2m3.7 0h.2m3.7 0h.2M6 15h.2m3.7 0h.2m3.7 0v3M6 18h.2m3.7 0h.2"/></svg>Ипотечный калькулятор <span aria-hidden="true">→</span></a>
     </div>
   </div>
   <div class="mhh-art" id="mhh-art">
