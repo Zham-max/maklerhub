@@ -163,11 +163,11 @@ function mountSelf35(){
    $("#pselfForget").hidden=true;
    btn.textContent=channel?label49():"Отправить себе";
    if(channel){
-     $("#pselfHeading").textContent=editing?"Обновить пост в MAX":laterMode?"Запланировать публикацию":"Опубликовать в MAX";
+     $("#pselfHeading").textContent=editing?.queued?"Сохранить изменения в очереди?":editing?"Обновить пост в MAX":laterMode?"Запланировать публикацию":"Опубликовать в MAX";
      $("#pselfRecipient").textContent="Канал «Маклер.Хаб»"+(laterMode?" · "+model.date.replace("T"," ")+" · Иркутск":"");
    }
  }
- btn.onclick=()=>{
+ btn.onclick=async()=>{
    if(busy)return;
    const key=editing?.run||model.id;
    if(active50.has(key)){status.textContent="Эта отправка уже выполняется.";return}
@@ -177,6 +177,27 @@ function mountSelf35(){
      if(files.length>limit()||bytesOf(files)>totalBytes)throw Error("Проверьте количество и объём вложений.");
      const prior=mode==="self"&&loadPending();
      const item=prior?prior.item:structuredClone({id:model.id,title:model.title,city:model.city,project:model.project,developer:model.developer,body:model.body,erid:model.erid,buttons:model.buttons.map(maxButton),request:crypto.randomUUID(),action:mode});
+     if(editing?.queued&&mode==="channel"){
+       // Never fall back to publishing or cancelling the original job.
+       $("#pselfCancel").disabled=true;
+       status.textContent="Сохраняем изменения в очереди…";
+       active50.add(key);
+       try{
+         item.schedule=Date.parse(model.date+":00+08:00");
+         item.files=await Promise.all(files.map(encode50));
+         if(!Number.isSafeInteger(item.schedule)||item.schedule<Date.now()+60000)return finish("Выберите более позднее время.");
+         if(secret49()!==cfg.secret)return finish("Подключение изменилось. Откройте пост заново.");
+         const result=await maxCall("savePlan62",cfg.secret,item.id,editing.version62,JSON.stringify(item));
+         if(!result?.ok)return finish(result?.message||"Нет подтверждения. Обновите календарь.");
+         if(result.id!==item.id||result.at!==item.schedule||result.media!==files.length)throw Error();
+         selected52=local52(result.at).slice(0,10);
+         invalidate52();
+         dialog.close();$("#editor49").close();
+         notify50("")("Изменения сохранены · "+date49(result.at)+" · Иркутск","ok");
+       }catch{finish("Не удалось подтвердить сохранение. Сверьте статус в календаре перед повтором.")}
+       finally{active50.delete(key)}
+       return
+     }
      if(!prior){
        if(mode==="channel"&&laterMode)item.schedule=Date.parse(model.date+":00+08:00");
        if(editing){item.editRun=editing.run;item.rev49=editing.rev;item.keepMedia=!!editing.media&&!files.length}
@@ -289,7 +310,29 @@ async function execute50(job){
 let currentTab="calendar",historyVersion=0,editing=null,laterMode=false;
 const secret49=()=>(window.team58?.user||sessionStorage.getItem("mh41_pair"))||"";
 const date49=at=>new Date(at).toLocaleString("ru-RU",{timeZone:"Asia/Irkutsk",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-const label49=()=>editing?"Сохранить и обновить в канале":laterMode?"Запланировать":"Опубликовать";
+const label49=()=>editing?.queued?"Сохранить изменения":editing?"Сохранить и обновить в канале":laterMode?"Запланировать":"Опубликовать";
+let loadingPlan62=false;
+async function openPlan62(row,button){
+ if(loadingPlan62)return;
+ const code=secret49(),ver=revision;
+ const tell=notify50("");
+ loadingPlan62=true;button.disabled=true;
+ tell("Загружаем пост и вложения…");
+ try{
+   const data=await maxCall("openPlan62",code,row.id);
+   if(!data?.ok)return tell(data?.message||"Не удалось загрузить публикацию.","error");
+   if(ver!==revision||secret49()!==code||$("#editor49")?.open)return tell("Откройте пост повторно.","error");
+   if(data.draft?.id!==row.id||!data.revision||!Number.isFinite(data.at)||!Array.isArray(data.files))throw Error();
+   const files=data.files.map(f=>new File([Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))],f.name||"media",{type:f.type}));
+   const draft={...fresh(),...data.draft,date:local52(data.at)};
+   draft.buttons=draft.buttons.map(b=>isCalculator(b)?{...b,key:"calculator",url:calculatorURL}:b);
+   open49(draft,{queued:true,version62:data.revision});
+   paintMedia(files);
+   tell("Пост остаётся в очереди до сохранения изменений.","ok")
+ }catch(err){
+   tell(err.message?.includes("Неизвестная операция")?"Для правки очереди обновите обработчик MAX в Apps Script.":"Пост не загружен. Очередь не изменена.","error")
+ }finally{loadingPlan62=false;button.disabled=false}
+}
 function open49(draft,entry=null){
  if(active50.has(entry?.run||draft.id)){notify50("")("Отправка уже выполняется.","ok");return}
  const saved=entry&&recover50.get(entry.run);
@@ -452,7 +495,7 @@ function paint52(){
  if(!rows.length)cards.innerHTML='<div class="empty52">'+(calendar?"На этот день пока нет постов.":list?"Публикаций с таким статусом пока нет.":"Сохранённых черновиков пока нет.")+'</div>';
  rows.forEach((r,i)=>{
    const {p,state,content}=r,card=document.createElement("article");
-   const canCancel=["waiting","failed"].includes(state),editable=state==="draft"||p?.editable||(canCancel&&r.draft);
+   const canCancel=["waiting","failed"].includes(state),editable=state==="draft"||p?.editable||state==="waiting"||(state==="failed"&&r.draft);
    const name=content?.title||r.title.slice(0,84),time=r.date?(calendar?r.date.slice(11):r.date.replace("T"," ")):"Без даты";
    const body=content?.body||"",hasText=body&&body!==name;
    card.className="card52";card.dataset.index=i;
@@ -461,7 +504,10 @@ function paint52(){
      '<div class="tools52">'+(editable?control52("edit","draft","Редактировать"):"")+(content?control52("copy","copy","Дублировать"):"")+
      (canCancel?control52("cancel","remove",state==="failed"?"Снять с очереди":"Отменить публикацию"):state==="draft"||p?.removable?control52("remove","remove",p?"Удалить из MAX":"Удалить черновик"):"")+'</div>';
    cards.append(card);
-   if(r.draft&&p?.media!==0){
+   if(state==="waiting"&&p?.media){
+     card.firstChild.title="Вложений в очереди: "+p.media;
+     card.firstChild.textContent="📎 "+p.media;
+   }else if(r.draft&&p?.media!==0){
      if(lazy54){card.firstChild.dataset.media54=r.id;lazy54.observe(card.firstChild)}
      else media("get",null,r.id).then(files=>thumb52(card.firstChild,asFiles(files)[0])).catch(()=>{})
    }
@@ -480,18 +526,31 @@ function paint52(){
    }
    const r=rows[b.closest("article")?.dataset.index];if(!r)return;
    if(active50.has(r.id)||active50.has(r.p?.run))return notify50("")("Дождитесь окончания отправки.","error");
+   if(op==="edit"&&r.state==="waiting")return openPlan62(r,b);
    if(op==="edit"&&(!r.p||r.p.run))return r.p?open49({...fresh(),...r.content},r.p):open49(r.content);
    b.disabled=true;
    try{
      if(op==="copy"){
        const d={...fresh(),...structuredClone(r.content),id:fresh().id,date:"",day52:selected52};
        delete d.sent49;delete d.plan49;
-       const files=await media("get",null,r.id);
+       let files;
+       if(r.state==="waiting"){
+         const saved=await maxCall("openPlan62",secret49(),r.id).catch(err=>{
+           if(err.message?.includes("Неизвестная операция"))return null;
+           throw err
+         });
+         if(!saved)files=await media("get",null,r.id);
+         else{
+           if(!saved.ok)throw Error();
+           files=saved.files.map(f=>new File([Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))],f.name,{type:f.type}));
+           Object.assign(d,saved.draft,{id:d.id,date:"",day52:selected52});
+         }
+       }else files=await media("get",null,r.id);
        if((r.p?.media??(r.p&&!files?1:0))>asFiles(files).length&&!confirm("Часть вложений недоступна на этом устройстве. Создать копию с доступными файлами?"))return;
-       if(files&&r.p?.media!==0)await media("put",files,d.id);
+       if(asFiles(files).length&&r.p?.media!==0)await media("put",files,d.id);
        cache.drafts.unshift(d);if(persist())shared?.mark("draft:"+d.id);open49(d);return
      }
-     if(op==="cancel"||op==="edit"){
+     if(op==="cancel"||(op==="edit"&&r.state==="failed")){
        if(op==="edit"&&!confirm("Снять пост с очереди и открыть черновик? После правок его нужно запланировать заново."))return;
        if(op==="cancel"&&!confirm("Снять «"+r.title.slice(0,60)+"» с очереди MAX?"))return;
        const res=await maxCall("cancel",secret49(),r.id);if(!res.ok)throw Error();
@@ -526,8 +585,8 @@ ${field("title","Название для команды",'maxlength="90" placeho
 <div class="ptop"><div class="pattach"><button data-accept="image/jpeg,image/png,image/webp">Фото</button><button data-accept="video/mp4">Видео</button><button data-accept="application/pdf">Файл</button></div><small id="pcounter"></small></div>
 <input hidden id="pfile" type="file"><div id="pattached"></div>
 <div class="punit"><div class="ptop"><b>Кнопки</b><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" id="pcalc">＋ Калькулятор</button> <button id="padd">＋ Добавить кнопку</button></div></div><div id="prows"></div></div>
-<div class="punit" ${editing?"hidden":""}><div class="ptop"><b>Время публикации</b><div class="ptabs"><button id="pnow">Сейчас</button><button id="plater">Запланировать</button></div></div>
-<div id="pdate">${field("date","Дата и время · Иркутск (UTC+8)",'type="datetime-local"')}<small>Отправка по времени Иркутска после подтверждения.</small></div></div>
+<div class="punit" ${editing&&!editing.queued?"hidden":""}><div class="ptop"><b>Время публикации</b><div class="ptabs" ${editing?.queued?'style="display:none"':""}><button id="pnow">Сейчас</button><button id="plater">Запланировать</button></div></div>
+<div id="pdate">${field("date","Дата и время · Иркутск (UTC+8)",'type="datetime-local"')}<small>${editing?.queued?"Отмена правок не снимает публикацию с очереди.":"Отправка по времени Иркутска после подтверждения."}</small></div></div>
 ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" placeholder="Если требуется"')}
 <details class="punit" id="pextra"><summary>Дополнительные настройки</summary>
 
@@ -559,7 +618,7 @@ ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" pla
  $("#pnew").onclick=()=>new52(currentTab==="calendar"?selected52:today52());
  $('[data-do="sync"]').onclick=()=>{shared?.schedule();tab49(currentTab,true)};
  function plan(later){
- laterMode=later&&!editing;$("#ppublish").textContent=label49();
+ laterMode=editing?.queued||later&&!editing;$("#ppublish").textContent=label49();
  $("#pnow").setAttribute("aria-pressed",!later);$("#plater").setAttribute("aria-pressed",later);$("#pdate").hidden=!later;
  }
  plan(!!model.date);
