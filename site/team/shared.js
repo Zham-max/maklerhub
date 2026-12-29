@@ -1,12 +1,14 @@
 // TEAM shared drafts, button sets and manual leads. The MAX credential stays in this tab.
 window.createTeamShared56=function(api,request){
  const drafts="mh_max_drafts34",leads="mh43_manual",pins="mh_max_pinned_buttons_v1",ledger="mh56_sync_v1";
- const pair=()=>(window.team58?.user||sessionStorage.getItem("mh41_pair"));
+ const account=()=>window.team58?.user||sessionStorage.getItem("mh41_pair")||"";
+ const boardMode=()=>Boolean(api&&!account());
+ const pair=()=>account()||(api?"board":"");
  const read=(key,fallback)=>JSON.parse(localStorage.getItem(key)??"null")??fallback;
  const book=()=>read(ledger,{});
  const write=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
  const emit=key=>window.dispatchEvent(new CustomEvent("mh56-data",{detail:key}));
- let timer,running=false,again=false,since=0,message="Общая база · подключите MAX",conflict=null;
+ let timer,running=false,again=false,since=0,message="Лиды · подключение к общей базе…",conflict=null;
  function paint(){
    document.querySelectorAll("[data-shared56]").forEach(node=>{
      node.textContent=message;
@@ -18,15 +20,21 @@ window.createTeamShared56=function(api,request){
  function status(msg){message=msg;paint()}
  async function rpc(body){
    const code=pair();if(!api||!code)throw Error("auth");
-   const u=new URL(api);u.search="?mh56=sync";
-   const r=await request(u.href,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({...body,pair:code}),credentials:"omit",referrerPolicy:"no-referrer"},90000);
+   const u=new URL(api);
+   if(code!=="board")u.search="";
+   u.searchParams.set("mh56","sync");
+   const r=await request(u.href,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(code==="board"?{...body,scope:"leads60"}:{...body,pair:code}),credentials:"omit",referrerPolicy:"no-referrer"},90000);
    if(code!==pair())throw Error("auth");
+   if(code==="board"&&(r?.error==="auth"||r?.err==="key"))throw Error("upgrade60");
    if(r?.v!==56)throw Error(r?.error||"install");
+   if(code==="board"&&body.op==="list"&&r.scope!=="leads60")throw Error("upgrade60");
    return r
  }
  function local(){
-   const data=read(drafts,{drafts:[],sets:[]}),rows={};
+   const rows={};
    for(const x of read(leads,[]))if(!x.serverKey&&!x.demo)rows["lead:"+x.id]=x;
+   if(boardMode())return rows;
+   const data=read(drafts,{drafts:[],sets:[]});
    for(const x of data.drafts)rows["draft:"+x.id]=x;
    for(const x of data.sets)rows["set:"+setId(x)]=x;
    if(localStorage.getItem(pins)!==null)rows.pins=read(pins,[]);
@@ -115,16 +123,23 @@ window.createTeamShared56=function(api,request){
  // The lead board normally drives both checks. A slower independent timer covers hidden editors.
  async function poll(known,fallback){
    const code=pair();
-   if(!code||!api||running||Date.now()<retryAt)return fallback();
+   if(!code||!api||running||Date.now()<retryAt)return code==="board"?null:fallback();
    const requested=since;
    let batch;
    try{batch=await rpc({op:"list",since:requested,withLeads:true,known})}
-   catch(e){retryAt=Date.now()+60000;return fallback()}
+   catch(e){
+     if(code==="board"){
+       if(e.message==="upgrade60")retryAt=Date.now()+40000;
+       status(e.message==="upgrade60"?"Ожидаем обновления сервера лидов":"Общая база · повторяем подключение");
+       return null
+     }
+     retryAt=Date.now()+60000;return fallback()
+   }
    if(code!==pair())return;
    if(batch.api!==57)retryAt=Date.now()+300000;
    else lastPoll=Date.now();
    if(!running&&requested===since)sync(batch);
-   return batch.live||fallback()
+   return batch.live||(code==="board"?null:fallback())
  }
  function schedule(wait=0){
    clearTimeout(localTimer);
@@ -132,18 +147,20 @@ window.createTeamShared56=function(api,request){
  }
  async function sync(incoming){
    if(running){again=true;return}
-   if(!pair()||!api){status("Общая база · подключите MAX");return}
+   if(!pair()||!api){status(window.teamNeedsWorkspace?"Лиды · общая база недоступна":"Лиды · ожидаем связь с сервером TEAM");return}
    if(document.hidden)return;
    if(!navigator.onLine){status("Без сети · изменения на устройстве");return}
    running=true;again=false;
    try{
      clearTimeout(timer);
-     const batch=incoming||await rpc({op:"list",since});
+     const mode=pair(),batch=incoming||await rpc({op:"list",since});
+     if(mode!==pair()){again=true;return}
      capable=batch.api===57;
      const rows=local(),meta=book();
      let deferred=false;conflict=null;
      const blocked=new Set();
      for(const [key,row] of Object.entries(batch.items)){
+       if(mode==="board"&&!key.startsWith("lead:"))continue;
        const entry=meta[key],x=rows[key];
        if(entry?.rev===row.rev)continue;
        if(document.querySelector(key.startsWith("lead:")?"#leadEditor[open]":"#editor49[open]")){
@@ -159,7 +176,7 @@ window.createTeamShared56=function(api,request){
      if(!deferred&&!conflict)since=batch.rev;
      const changes=local(),snapshot=book();
      const keys=[...new Set([...Object.keys(changes),...Object.keys(snapshot)])].filter(k=>{
-       if(blocked.has(k))return false;
+       if(blocked.has(k)||boardMode()&&!k.startsWith("lead:"))return false;
        if(snapshot[k])return !!snapshot[k].pending;
        const v=changes[k];return v&&!v.sent49&&!v.plan49
      });
@@ -168,6 +185,7 @@ window.createTeamShared56=function(api,request){
        const ready=group.filter(b=>book()[b.key]?.pending===snapshot[b.key]?.pending);
        group=[];volume=0;
        if(!ready.length)return;
+       if(mode!==pair())throw Error("auth");
        status("Общая база · сохраняю "+(sent+ready.length)+" из "+keys.length);
        const results=ready.length===1?[await rpc({...ready[0],op:"put"})]:(await rpc({op:"putMany",changes:ready})).results;
        if(results?.length!==ready.length)throw Error("batch");
@@ -190,10 +208,10 @@ window.createTeamShared56=function(api,request){
        if(!capable||group.length>=40||volume>2500000)await flush()
      }
      await flush();
-     status(conflict?"Общая база · есть две версии":deferred?"Общая база · обновление после закрытия редактора":again?"Общая база · сохраняю…":"Общая база · синхронизировано")
+     status(conflict?"Общая база · есть две версии":deferred?"Общая база · обновление после закрытия редактора":again?"Общая база · сохраняю…":boardMode()?"Ручные лиды · синхронизировано":"Общая база · синхронизировано")
    }catch(e){
      since=0;
-     const msgs={auth:"Проверьте подключение MAX",install:"Для общей базы обновите Apps Script до 5.7",conflict:"Получаю новые изменения…",full:"Общая база заполнена",size:"Слишком большое вложение"};
+     const msgs={max_config:"Проверьте подключение бота на сервере TEAM",upgrade60:"Лиды · ожидаем обновления сервера TEAM",auth:"Проверьте подключение MAX",install:"Для общей базы обновите Apps Script до 5.7",conflict:"Получаю новые изменения…",full:"Общая база заполнена",size:"Слишком большое вложение"};
      status((msgs[e.message]||"Нет связи с общей базой")+" · локальная копия сохранена")
    }finally{running=false;timer=setTimeout(()=>sync(),again?1200:capable?45000:30000)}
  }
@@ -203,5 +221,10 @@ window.createTeamShared56=function(api,request){
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)schedule(1400)});
  window.addEventListener("storage",e=>{if([leads,drafts,pins].includes(e.key))emit(e.key===leads?"lead:":"draft:")});
  schedule(1400);
- return {mark,setId,loadFiles,paint,schedule,poll}
+ async function leadCall(method,secret,...args){
+   if(!boardMode())throw Error("session");
+   const response=await rpc({op:"live",method,args});
+   return response.result
+ }
+ return {mark,setId,loadFiles,paint,schedule,poll,boardMode,leadCall}
 };

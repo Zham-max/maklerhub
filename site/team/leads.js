@@ -9,7 +9,7 @@ let syncing=false,lastAttempt=0,revision48=null,delay54=8000,leadTimer54;
 function schedule54(){
  clearTimeout(leadTimer54);
  if(document.hidden||!navigator.onLine||!pair())return;
- leadTimer54=setTimeout(()=>syncLive(),Math.max(1500,(root.hidden?30000:delay54)-(Date.now()-lastAttempt)));
+ leadTimer54=setTimeout(()=>syncLive(),Math.max(1500,(root.hidden?20000:delay54)-(Date.now()-lastAttempt)));
 }
 new MutationObserver(()=>{if(!root.hidden)syncLive(true);else schedule54()}).observe(root,{attributes:true,attributeFilter:["hidden"]});
 
@@ -42,8 +42,8 @@ function showSync(message){
  syncMessage=message;
  const node=root.querySelector("#lmaxStatus");if(node)node.textContent=message;
 }
-const rpcLead=maxCall;
-function pair(){return (window.team58?.user||sessionStorage.getItem("mh41_pair"))||""}
+const rpcLead=(method,secret,...args)=>secret==="board"?shared.leadCall(method,secret,...args):maxCall(method,secret,...args);
+function pair(){return shared?.boardMode?.()?"board":(window.team58?.user||sessionStorage.getItem("mh41_pair"))||""}
 // Один и тот же лид в разных браузерах должен создавать задачу с одним ID.
 function maxId(key){
  let h=0;
@@ -74,12 +74,17 @@ async function syncLive(force=false){
  if(document.hidden||!navigator.onLine||syncing)return;
  if(!ready()||editingKeys.size||dlg.open){schedule54();return}
  const secret=pair();
- if(!secret){showSync(window.teamNeedsWorkspace?"Доступна копия на устройстве":"Ожидаем подключения к базе");return}
+ if(!secret){showSync("Лиды · ожидаем связь с общей базой");return}
  if(Date.now()-lastAttempt<(force?1500:root.hidden?30000:delay54)){schedule54();return}
  syncing=true;lastAttempt=Date.now();const requestVersion=mutationVersion;
  try{
    const fallback=()=>rpcLead("list",secret,revision48);
    const result=await (shared?.poll?shared.poll(revision48,fallback):fallback());
+   if(!result&&secret==="board"){
+     delay54=10000;
+     showSync("MAX · ожидаем данные общей базы");
+     return
+   }
    if(!result||!Array.isArray(result.leads))throw Error("Invalid result");
    // Не подменяем карточки, пока сотрудник заполняет форму.
    if(secret!==pair()||dlg.open||editingKeys.size||requestVersion!==mutationVersion)return;
@@ -115,6 +120,7 @@ function sv(){
 }
 window.addEventListener("mh-max-disconnected",()=>{
  revision48=null;mutationVersion++;deletedKeys.clear();cards=cards.filter(x=>!x.serverKey);dlg.close();dlg.replaceChildren();if(!root.hidden)render();else root.replaceChildren();
+ setTimeout(()=>syncLive(true),1600);
 });
 const rows=()=>cards,members=()=>state().team.map(m=>[m.id,m.name]);
 const options=(list,v)=>list.map(a=>{const [id,label]=Array.isArray(a)?a:[a,a];return '<option value="'+e(id)+'" '+(id===v?'selected':'')+'>'+e(label)+'</option>'}).join('');
@@ -180,6 +186,7 @@ async function deleteLead(old){
    removeLeadTask(old.id);sv();shared?.mark("lead:"+old.id,false,true);render();return true;
  }
  const key=old.serverKey,secret=pair();
+ if(secret==="board"){showSync("Для удаления заявки MAX нужен доступ к управлению каналом.");return false}
  if(!secret||editingKeys.has(key))return false;
  editingKeys.add(key);mutationVersion++;
  showSync("MAX · удаляем лид…");
@@ -212,7 +219,7 @@ function edit(old,move){
  const lists={city:cities,kind:kinds,source:sources,owner:members(),stage:stages};
  dlg.innerHTML='<form><header><strong>'+(old?'Лид №'+old.id:'Новая заявка')+'</strong><button type="button" aria-label="Закрыть">×</button></header><div class="lgrid">'+Object.entries(fields).map(([k,title])=>{
  const value=k==="stage"&&move?move:x[k]||"";
- return '<label>'+title+(lists[k]?'<select required name="'+k+'">'+options(lists[k],value)+'</select>':'<input name="'+k+'" type="'+(k==="deadline"?'datetime-local':'text')+'" maxlength="110" '+(['contact','project'].includes(k)?'':'required')+' value="'+e(value)+'">')+'</label>'}).join("")+'</div><label>Комментарий<textarea rows="2" name="note" maxlength="800"></textarea></label><p class="lsub">'+(old?.serverKey?"Карточка доступна через MAX.":"Ручная карточка хранится в этом браузере.")+' Задача видна команде. При регистрации в RedCat задача закроется.</p><div class="lactions"><button class="lprimary">Сохранить</button>'+(old?'<button type="button" class="ldanger" id="ldelete">Удалить лид</button>':'')+'</div><div role="alert"></div></form>'+(old?'<h3>История взаимодействий</h3>'+old.history.map(h=>'<p class="lhist"><small>'+fmt(h.at)+'</small><br>'+e(h.text)+'</p>').join(''):'');
+ return '<label>'+title+(lists[k]?'<select required name="'+k+'">'+options(lists[k],value)+'</select>':'<input name="'+k+'" type="'+(k==="deadline"?'datetime-local':'text')+'" maxlength="110" '+(['contact','project'].includes(k)?'':'required')+' value="'+e(value)+'">')+'</label>'}).join("")+'</div><label>Комментарий<textarea rows="2" name="note" maxlength="800"></textarea></label><p class="lsub">'+(old?.serverKey?"Карточка доступна через MAX.":"Ручная карточка отправляется в общую базу TEAM.")+' Задача видна команде. При регистрации в RedCat задача закроется.</p><div class="lactions"><button class="lprimary">Сохранить</button>'+(old&&(!old.serverKey||pair()!=="board")?'<button type="button" class="ldanger" id="ldelete">Удалить лид</button>':'')+'</div><div role="alert"></div></form>'+(old?'<h3>История взаимодействий</h3>'+old.history.map(h=>'<p class="lhist"><small>'+fmt(h.at)+'</small><br>'+e(h.text)+'</p>').join(''):'');
  const f=dlg.querySelector("form"),el=f.elements;
  f.querySelector("button").onclick=()=>dlg.close();
  const remove=f.querySelector("#ldelete");
