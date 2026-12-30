@@ -1,7 +1,6 @@
 // Server-side integration for a standalone Google Apps Script project (V8).
 // No tokens, client numbers, or call records belong in GitHub.
 const T2Team = (() => {
-  const API = 'https://ats2.t2.ru/crm/openapi';
   const HANDLER = 't2TeamSync';
   const PAGE = 100, MAX_PAGES = 50, OVERLAP = 15 * 60000, HOUR = 3600000;
   const normalize = value => {
@@ -11,7 +10,6 @@ const T2Team = (() => {
   const idFor = number => 200000000000000 + Number(number);
   const iso = n => new Date(n).toISOString();
   const irkutsk = n => iso(n + 8 * HOUR).slice(0,16);
-  const query = args => Object.entries(args).map(([k,v]) => encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
 
   function records(rows, target, from, to, kind, mode="mcn", employees=new Set()) {
     if (!Array.isArray(rows)) throw Error('Unexpected T2 call response');
@@ -104,18 +102,24 @@ const T2Team = (() => {
     if (mobile && !/^[a-z0-9_-]{1,30}$/i.test(v.T2_MOBILE_OWNER||'')) throw Error('Set T2_MOBILE_OWNER to the responsible employee ID');
     return {target,mobile,owner:v.TEAM_OWNER,mobileOwner:v.T2_MOBILE_OWNER,teamUrl:v.TEAM_SYNC_URL};
   }
+  function t2Request(p,path,args,token) {
+    const url=p.getProperty('T2_YANDEX_URL'), key=p.getProperty('T2_YANDEX_KEY');
+    if (!/^https:\/\/functions\.yandexcloud\.net\/[a-z0-9]+$/.test(url||'') || !key)
+      throw Error('Set T2_YANDEX_URL and T2_YANDEX_KEY');
+    const r=requestJson(url,{method:'post',contentType:'application/json',
+      headers:{Authorization:'Api-Key '+key},payload:JSON.stringify({path,args,token}),
+      followRedirects:false},'Yandex T2');
+    if(r.code!==200||!Number.isInteger(r.data?.upstream)) throw Error('Yandex T2 failed (HTTP '+r.code+')');
+    return {code:r.data.upstream,data:r.data.data};
+  }
   function t2Client(p) {
     let refreshed=false;
     function get(path,args) {
-      const call=()=>requestJson(API+path+'?'+query(args),{
-        method:'get',headers:{Authorization:p.getProperty('T2_ACCESS_TOKEN'),Accept:'application/json'}
-      },'T2');
+      const call=()=>t2Request(p,path,args,p.getProperty('T2_ACCESS_TOKEN'));
       let r=call();
       if (r.code===403 && !refreshed) {
         refreshed=true;
-        const token=requestJson(API+'/authorization/refresh/token',{
-          method:'put',headers:{Authorization:p.getProperty('T2_REFRESH_TOKEN'),Accept:'application/json'}
-        },'T2 refresh');
+        const token=t2Request(p,'/authorization/refresh/token',{},p.getProperty('T2_REFRESH_TOKEN'));
         if (token.code!==200 || !token.data?.accessToken || !token.data?.refreshToken)
           throw Error('T2 token refresh failed (HTTP '+token.code+')');
         p.setProperties({T2_ACCESS_TOKEN:token.data.accessToken,T2_REFRESH_TOKEN:token.data.refreshToken});
