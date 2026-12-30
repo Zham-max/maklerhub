@@ -1087,7 +1087,7 @@ p.addEventListener('click',function(e){if(e.target.tagName==='A'){p.classList.re
 .mhlf-root .mhlf-alt a { color: #fff; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,.4); }
 .mhlf-root .mhlf-alt a:hover { color: var(--sand); border-color: var(--sand); }
 
-/* форма Битрикс24 справа: белая карточка, форма подстроена под шрифт и цвета сайта */
+/* форма подбора справа: белая карточка, форма подстроена под шрифт и цвета сайта */
 .mhlf-root .mhlf-card { background: #fff; color: var(--ink); border-radius: 22px; padding: 6px 4px; min-height: 300px;
   box-shadow: 0 30px 60px -30px rgba(0,0,0,.45); }
 .mhlf-root .mhlf-card .b24-form-wrapper { box-shadow: none !important; border: 0 !important; background: transparent !important; }
@@ -1107,6 +1107,29 @@ p.addEventListener('click',function(e){if(e.target.tagName==='A'){p.classList.re
   .mhlf-root .mhlf-points { display: none; }
   .mhlf-root .mhlf-card { border-radius: 18px; padding: 4px 0; }
 }
+#mh-pick,#pick-loading{max-width:510px;margin:auto;padding:clamp(16px,3vw,26px);color:#003a46;font-size:14px;line-height:1.4}
+#mh-pick:not([hidden]){display:grid;gap:15px}
+#mh-pick h3{font-size:24px;line-height:1.2;margin:0;font-weight:800;letter-spacing:-.03em}
+#mh-pick>label,#mh-pick legend{font-weight:700;font-size:13px;padding:0}
+#mh-pick span{font-weight:400}
+#mh-pick>label>input:not([type=checkbox]),#mh-pick select,#mh-pick fieldset span,#mh-pick button{font:inherit;font-size:16px;font-weight:400;color:inherit;display:block;width:100%;background:white;border:1px solid #c4dadc;border-radius:12px;padding:10px;min-height:46px;margin-top:6px}
+#mh-pick fieldset{min-width:0;margin:0;border:0;padding:0}
+#mh-pick fieldset div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#mh-pick fieldset label{position:relative;cursor:pointer}
+#mh-pick fieldset input{position:absolute;opacity:0;width:1px;top:50%}
+#mh-pick fieldset span{font-size:clamp(13px,3.5vw,15px);display:grid;place-items:center;text-align:center;padding:6px 2px}
+#mh-pick fieldset input:checked+span,#mh-pick button{background:var(--teal);border-color:var(--teal);color:white}
+#mh-pick button{cursor:pointer;font-weight:700;margin:0;min-height:48px}
+#mh-pick button:hover{background:var(--teal-deep)}
+#mh-pick button:disabled{opacity:.7}
+#mh-pick fieldset input:focus-visible+span,#mh-pick :focus-visible{outline:2px solid var(--bronze);outline-offset:2px}
+#mh-pick .pick-consent{display:flex;align-items:center;gap:8px;font-size:12px}
+#mh-pick .pick-consent input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--teal)}
+#mh-pick a{color:var(--teal);text-decoration:underline}
+#mh-pick p:empty{display:none}
+#mh-pick p{color:#963410}
+.mhlf-root .mhlf-card{width:100%;max-width:510px;justify-self:center;min-height:0;padding:0}
+
 </style>
 <div class="mhlf-root">
 <section class="mhlf-sec" aria-labelledby="mhlf-title">
@@ -1123,8 +1146,80 @@ p.addEventListener('click',function(e){if(e.target.tagName==='A'){p.classList.re
       <p class="mhlf-alt">Удобнее сразу? <a href="tel:+73012650099">+7 (3012) 65-00-99</a> или <a href="https://max.ru/id0300020791_bot" target="_blank" rel="noopener">написать в MAX</a></p>
     </div>
     <div class="mhlf-card">
-      <!-- CRM-форма Битрикс24 №9 «Контактные данные»: заявка сразу попадает лидом в CRM -->
-      <script data-b24-form="inline/9/il5004" data-skip-moving="true">(function(w,d,u){var s=d.createElement('script');s.async=true;s.src=u+'?'+(Date.now()/180000|0);var h=d.getElementsByTagName('script')[0];h.parentNode.insertBefore(s,h);})(window,document,'https://cdn-ru.bitrix24.ru/b38879800/crm/form/loader_9.js');</script>
+      <form id="mh-pick" hidden autocomplete="on" method="post">
+  <h3>Заявка на подбор</h3>
+  <label>Город<select name="city" required>
+    <option value="">Выберите город</option><option>Иркутск</option><option>Улан-Удэ</option><option>Владивосток</option>
+  </select></label>
+  <label>Ваше имя<input name="name" autocomplete="name" required maxlength="90" pattern=".*\S.*" placeholder="Имя и фамилия"></label>
+  <label>Ваш телефон<input type="tel" name="phone" autocomplete="tel" required maxlength="30" placeholder="+7 900 000-00-00"></label>
+  <label>Агентство <span>необязательно</span><input name="agency" autocomplete="organization" maxlength="100" placeholder="Название агентства"></label>
+  <input type="text" name="website" hidden autocomplete="off" tabindex="-1">
+  <fieldset><legend>Первоначальный взнос</legend><div><label><input type="radio" name="down" value="С ПВ" required><span>С ПВ</span></label><label><input type="radio" name="down" value="Без ПВ" required><span>Без ПВ</span></label></div></fieldset>
+  <fieldset><legend>Ипотека</legend><div><label><input type="radio" name="mortgage" value="Одобрена" required><span>Одобрена</span></label><label><input type="radio" name="mortgage" value="Не одобрена" required><span>Не одобрена</span></label></div></fieldset>
+  <fieldset><legend>Цель покупки</legend><div><label><input type="radio" name="goal" value="Для проживания" required><span>Для проживания</span></label><label><input type="radio" name="goal" value="Для инвестиций" required><span>Для инвестиций</span></label></div></fieldset>
+  <label class="pick-consent"><input type="checkbox" name="consent" required><span>Соглашаюсь на <a href="/privacy.html" target="_blank" rel="noopener">обработку персональных данных</a></span></label>
+  <button type="submit">Отправить</button>
+  <p role="status"></p>
+</form>
+<div id="pick-loading" role="status">Подключаем форму…</div>
+<script>
+(function(){
+ const url="https://script.google.com/macros/s/AKfycbwPZ63b8VVdmyiZOElytRnPbXFL4ycveNDJwBJKHp0BiWi5T-nv0MUMvmPfzCy0Y1kK/exec?mh56=sync", form=document.getElementById("mh-pick"), notice=document.getElementById("pick-loading");
+ const phone=form.elements.phone, button=form.querySelector("button"), status=form.querySelector("p");
+ const post=async(data,ms)=>{
+   const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),ms);
+   try {
+     const response=await fetch(url,{method:"POST",credentials:"omit",referrerPolicy:"no-referrer",body:JSON.stringify(data),signal:controller.signal});
+     if(!response.ok)throw Error();
+     return await response.json();
+   }finally{clearTimeout(timer)}
+ };
+ let request="";
+ phone.oninput=()=>phone.setCustomValidity("");
+ form.oninput=()=>{request="";status.textContent=""};
+ form.onsubmit=async event=>{
+   event.preventDefault();
+   if(button.disabled)return;
+   const data=Object.fromEntries(new FormData(form));
+   if(!/^(?:[78])?\d{10}$/.test(data.phone.replace(/[\s()+-]/g,""))){
+     phone.setCustomValidity("Укажите номер с кодом +7 или 8 и десятью цифрами");phone.reportValidity();return;
+   }
+   request=request||Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");
+   const controls=Array.from(form.elements);
+   controls.forEach(x=>x.disabled=true);
+   button.textContent="Отправляем…";status.textContent="";
+   try{
+     const result=await post({...data,op:"site61Submit",request,consent:data.consent==="on"},45000);
+     if(result.accepted===true){
+       form.reset();form.hidden=true;notice.hidden=false;
+       notice.textContent="Заявка принята. Перезвоним в рабочее время с 10:00 до 19:00.";
+       notice.tabIndex=-1;notice.focus();return;
+     }
+     if(result.error==="wait")status.textContent="Слишком много заявок. Повторите чуть позже.";
+     else throw Error();
+   }catch(e){status.textContent="Отправка не подтверждена. Повторите попытку или позвоните нам по номеру +7 (3012) 65-00-99."}
+   controls.forEach(x=>x.disabled=false);button.textContent="Отправить";
+ };
+ const unavailable=()=>{notice.textContent="Форма временно недоступна. Позвоните нам по номеру +7 (3012) 65-00-99."};
+ async function connect(){
+   try{
+     const r=await post({op:"site61Probe"},12000);
+     if(r.site61===true){notice.hidden=true;form.hidden=false;return}
+     if(!("site61" in r)&&(r.error||r.err)){
+       const tag=document.createElement("script");
+       tag.setAttribute("data-b24-form","inline/9/il5004");
+       tag.setAttribute("data-skip-moving","true");
+       tag.textContent="(function(w,d,u){var s=d.createElement('script');s.async=true;s.src=u+'?'+(Date.now()/180000|0);var h=d.getElementsByTagName('script')[0];h.parentNode.insertBefore(s,h);})(window,document,'https://cdn-ru.bitrix24.ru/b38879800/crm/form/loader_9.js');";
+       notice.hidden=true;notice.after(tag);
+       return;
+     }
+     unavailable();
+   }catch(e){unavailable()}
+ }
+ connect();
+})();
+</script>
     </div>
   </div>
 </section>
