@@ -13,21 +13,22 @@ const T2Team = (() => {
   const irkutsk = n => iso(n + 8 * HOUR).slice(0,16);
   const query = args => Object.entries(args).map(([k,v]) => encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
 
-  function records(rows, target, from, to, kind) {
+  function records(rows, target, from, to, kind, mode="mcn", employees=new Set()) {
     if (!Array.isArray(rows)) throw Error('Unexpected T2 call response');
     return rows.flatMap(row => {
       const phone = normalize(row.callerNumber);
       const at = Date.parse(kind === 'missing' ? row.startDate : row.date);
-      if (!phone || phone === target || normalize(row.destinationNumber) !== target ||
+      if (!phone || phone === target || employees.has(phone) || normalize(row.destinationNumber) !== target ||
           !Number.isFinite(at) || at < from || at > to) return [];
-      // Ignore internal and outbound calls; destinationNumber must be the precise MCN.
-      if (kind !== 'missing' && row.callType !== 'MULTI_CHANNEL') return [];
+      // A direct mobile call is SINGLE_CHANNEL, not a forwarded MCN call.
+      if (kind === "missing" && mode !== "mcn") return [];
+      if (kind !== "missing" && row.callType !== (mode === "mobile" ? "SINGLE_CHANNEL" : "MULTI_CHANNEL")) return [];
       if (kind !== 'missing' && typeof row.callStatus !== 'string') return [];
       const status = kind === 'missing' ? 'Пропущен' :
         /^(ANSWERED_|CANCELLED_BY_PICKUP$)/.test(row.callStatus) ? 'Принят' :
         /^(NOT_ANSWERED_|CANCELLED_BY_CALLER$|DENIED_|DESTINATION_BUSY$|CANCELLED_BY_MCN$)/.test(row.callStatus) ? 'Пропущен' : '';
       if (!status) return [];
-      return [{phone, at, status}];
+      return [{phone, at, status, mode}];
     });
   }
 
@@ -37,8 +38,9 @@ const T2Team = (() => {
     const byPhone = new Map();
     for (const call of calls) {
       const old = byPhone.get(call.phone);
-      if (!old || (call.status === 'Принят' && old.status !== 'Принят') ||
-          (call.status === old.status && call.at < old.at)) byPhone.set(call.phone, call);
+      if (!old || (call.mode !== old.mode ? call.at < old.at :
+          (call.status === 'Принят' && old.status !== 'Принят') ||
+          (call.status === old.status && call.at < old.at))) byPhone.set(call.phone, call);
     }
     return [...byPhone.values()];
   }
@@ -69,9 +71,10 @@ const T2Team = (() => {
       const action = call.status === 'Пропущен' ? 'Перезвонить клиенту' : 'Уточнить потребность клиента';
       const value = {
         id, name:'Входящий звонок', contact:'+'+call.phone, city:'Уточнить',
-        project:'', kind:'Клиент', owner:config.owner, source:'Телефон',
+        project:'', kind:'Клиент', owner:call.mode==='mobile'?config.mobileOwner:config.owner,
+        source:call.mode==='mobile'?'Телефон · мобильный Аюны':'Телефон · 650099',
         stage:'Новый', action, deadline:irkutsk(now+15*60000), created:iso(call.at),
-        history:[{at:iso(call.at),text:'АТС T2 · МаклерХАБ · '+call.status}]
+        history:[{at:iso(call.at),text:'АТС T2 · МаклерХАБ · '+(call.mode==='mobile'?'Прямой мобильный':'650099')+' · '+call.status}]
       };
       return [{key,base:0,value}];
     });
@@ -96,7 +99,10 @@ const T2Team = (() => {
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:\?[^#\s]*)?$/.test(v.TEAM_SYNC_URL||'') ||
         !/[?&]k=[^&]+/.test(v.TEAM_SYNC_URL||'')) throw Error('Set TEAM_SYNC_URL to the existing authorized TEAM endpoint');
     if (!/^[a-z0-9_-]{1,30}$/i.test(v.TEAM_OWNER||'')) throw Error('Set TEAM_OWNER to the responsible employee ID');
-    return {target,owner:v.TEAM_OWNER,teamUrl:v.TEAM_SYNC_URL};
+    const mobile=normalize(v.T2_MOBILE);
+    if (v.T2_MOBILE && (!mobile || mobile===target)) throw Error('Set T2_MOBILE to a distinct confirmed number');
+    if (mobile && !/^[a-z0-9_-]{1,30}$/i.test(v.T2_MOBILE_OWNER||'')) throw Error('Set T2_MOBILE_OWNER to the responsible employee ID');
+    return {target,mobile,owner:v.TEAM_OWNER,mobileOwner:v.T2_MOBILE_OWNER,teamUrl:v.TEAM_SYNC_URL};
   }
   function t2Client(p) {
     let refreshed=false;
@@ -153,7 +159,13 @@ const T2Team = (() => {
       // call-records/info with is_recorded=false requests all call records, not audio.
       const completed=pages(get,'/call-records/info',{...args,is_recorded:false,sort:'date,ASC'});
       const missing=pages(get,'/statistics/missing',{...args,mcn_numbers:cfg.target,sort:'startDate'});
-      const calls=[...records(completed,cfg.target,from,to,'records'),...records(missing,cfg.target,from,to,'missing')];
+      const employeeRows=get('/employees',{});
+      if (!Array.isArray(employeeRows)) throw Error('Unexpected T2 employee response');
+      const employees=new Set(employeeRows.map(row=>normalize(row.fullNumber)).filter(Boolean));
+      employees.add(cfg.target);if(cfg.mobile)employees.add(cfg.mobile);
+      const calls=[...records(completed,cfg.target,from,to,'records','mcn',employees),
+        ...records(missing,cfg.target,from,to,'missing','mcn',employees),
+        ...(cfg.mobile?records(completed,cfg.mobile,from,to,'records','mobile',employees):[])];
       const batch=team({op:'list',since:0,withLeads:true,known:null});
       const writes=plan(calls,batch,cfg,now);
       if (!dryRun) {
@@ -171,7 +183,8 @@ const T2Team = (() => {
         p.setProperty('T2_CURSOR',String(to));
       }
       // Never log numbers, names, tokens, call contents, or API payloads.
-      const summary={dryRun,matchedCalls:calls.length,newLeadCandidates:writes.length,through:iso(to)};
+      const summary={dryRun,matchedCalls:calls.length,mcnCalls:calls.filter(x=>x.mode==='mcn').length,
+        mobileCalls:calls.filter(x=>x.mode==='mobile').length,newLeadCandidates:writes.length,through:iso(to)};
       console.log(JSON.stringify(summary));return summary;
     } finally { lock.releaseLock(); }
   }
