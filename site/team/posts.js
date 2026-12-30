@@ -11,12 +11,16 @@ const calculatorButton=()=>make("calculator");
 const redcatURL="https://redcat.ai/q/VWHTK6";
 const make=k=>({key:k,text:labels[k],url:k==="calculator"?calculatorURL:k==="redcat"?redcatURL:""});
 const pinKey="mh_max_pinned_buttons_v1";
+// Four channel actions are always present, even without local preferences.
+const required63=["irk","uud","calculator","comments"];
+const fixed63=b=>isCalculator(b)||required63.includes(b.key);
+const withPins63=items=>[...required63.map(make),...items.filter(b=>!fixed63(b))];
 function pinned(){
  try{
    const a=JSON.parse(localStorage.getItem(pinKey));
-   if(Array.isArray(a))return a.filter(x=>x&&Object.hasOwn(labels,x.key)&&typeof x.text==="string"&&typeof x.url==="string").slice(0,10)
+   if(Array.isArray(a))return withPins63(a.filter(x=>x&&Object.hasOwn(labels,x.key)&&typeof x.text==="string"&&typeof x.url==="string")).slice(0,10)
  }catch{}
- return [make("redcat")]
+ return withPins63([])
 }
 const identity=x=>isCalculator(x)?"calculator":JSON.stringify([x.key,auto(x.key)||x.key==="redcat"?"":x.url.trim()]);
 function storePins(list){
@@ -114,7 +118,9 @@ function mountSelf35(){
    if(mediaUnavailable)return info("Вложения не загружены. Подключите MAX и откройте пост заново.");
    mode=action;
    if(pendingMedia){info("Дождитесь сохранения файла.");return}
-   if(album.length>limit())return info("Для кнопок оставьте до 11 фотографий.");
+   if(model.buttons.length>10)return info("Оставьте до шести дополнительных кнопок.");
+ if(album.length>limit())return info("Для кнопок оставьте до 11 фотографий.");
+   if(model.buttons.slice(required63.length).some(fixed63))return info("Эта кнопка уже закреплена.");
    if(!model.body.trim()&&!album.length&&!editing?.media){info("Добавьте текст или вложение.");$("#pbody").focus();return}
    if(model.body.length+(model.erid?7+model.erid.length:0)>4000){info("Сократите текст до 4000 символов с учётом ERID.");return}
    if(laterMode&&mode==="channel"&&(!model.date||!(Date.parse(model.date+":00+08:00")>=Date.now()+60000)))return info("Укажите время минимум на минуту вперёд.");
@@ -644,7 +650,7 @@ ${field("erid","Маркировка рекламы (ERID)",'maxlength="100" pla
  });
  $("#pboard").onclick=()=>{$("#editor49").close();show("leads")};
  $("#pset").onchange=ev=>{const k=ev.target.value;if(!k)return;
- model.buttons=sets[k]?sets[k].map(make):cache.sets[+k.slice(5)].buttons.map(b=>b.key==="redcat"?{...b,url:redcatURL}:structuredClone(b));save();draw()};
+ model.buttons=withPins63(sets[k]?sets[k].map(make):cache.sets[+k.slice(5)].buttons.map(b=>b.key==="redcat"?{...b,url:redcatURL}:structuredClone(b)));save();draw()};
  $("#psave").onclick=()=>{const name=prompt("Название набора");if(name?.trim()){cache.sets.push({name:name.trim(),buttons:structuredClone(model.buttons)});if(persist()&&shared)shared.mark("set:"+shared.setId(cache.sets.at(-1)));$("#pset").add(new Option(name.trim(),"saved"+(cache.sets.length-1)))}};
  $("#pcalc").onclick=()=>{
    const i=model.buttons.findIndex(isCalculator);
@@ -794,6 +800,7 @@ function paintMedia(value){
  })
 }
 function draw(open=-1){
+ model.buttons=withPins63(model.buttons);
  const defaults=new Set(pinned().map(identity));
  function mark(btn,x){
    const on=defaults.has(identity(x));
@@ -806,8 +813,18 @@ function draw(open=-1){
  ${x.key==="calculator"?"<small>Калькулятор откроется внутри MAX.</small>":x.key==="redcat"&&x.url===redcatURL?'<small>'+redcatURL+'</small>':x.key==="comments"?'<small>Откроется обсуждение этой публикации в MAX.</small>':auto(x.key)?'<small>Откроется форма MAX. Лид появится после отправки. Город и ЖК укажите в дополнительных настройках.</small>':'<label>Ссылка HTTPS<input data-k="url" placeholder="https://" value="'+e(x.url)+'"></label>'}</details>`).join("");
  root.querySelectorAll(".prow").forEach((row,i)=>{
  const x=model.buttons[i],pin=row.querySelector("[data-pin]");
+ if(i<required63.length){
+   pin.textContent="📌 Закреплено";
+   pin.disabled=true;pin.title="Под каждым постом MAX";
+   row.querySelectorAll("[data-move], [data-k]").forEach(el=>el.disabled=true);
+   return;
+ }
+ if(i===required63.length)row.querySelector('[data-move="0"]').disabled=true;
+ for(const option of row.querySelector('[data-k="key"]').options){
+   if(required63.includes(option.value))option.disabled=true;
+ }
  mark(pin,x);pin.onclick=ev=>{ev.preventDefault();ev.stopPropagation();togglePin(x,i)};
- row.querySelectorAll("[data-k]").forEach(c=>c.oninput=()=>{const k=c.dataset.k;if(k==="key"){if(x.text===labels[x.key])x.text=labels[c.value];x.url=make(c.value).url}x[k]=c.value;save();if(k==="key")draw(i);else {mark(pin,x);row.querySelector("summary span").textContent=x.text||"Без подписи";preview()}});
+ row.querySelectorAll("[data-k]").forEach(c=>c.oninput=()=>{const k=c.dataset.k;if(k==="url"&&isCalculator({key:x.key,url:c.value})){c.value=x.url;return info("Калькулятор уже закреплён.")}if(k==="key"){if(x.text===labels[x.key])x.text=labels[c.value];x.url=make(c.value).url}x[k]=c.value;save();if(k==="key")draw(i);else {mark(pin,x);row.querySelector("summary span").textContent=x.text||"Без подписи";preview()}});
  row.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const n=+b.dataset.move;model.buttons.splice(i,1);if(n<2){model.buttons.splice(i+(n?1:-1),0,x);storePins(arrangePins(pinned()))}save();draw()});
  });preview()
 }
