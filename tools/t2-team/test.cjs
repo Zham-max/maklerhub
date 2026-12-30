@@ -16,7 +16,7 @@ test('missed and answered records collapse into a single lead',()=>{
  const records=m.records([call],target,now-10000,now,'records');
  const missing=m.records([{startDate:at,destinationNumber:target,callerNumber:phone}],target,now-10000,now,'missing');
  const [lead]=m.plan([...missing,...records],blank(),cfg,now);
- assert.equal(lead.value.source,'Телефон');
+ assert.equal(lead.value.source,'Телефон · 650099');
  assert.equal(lead.value.contact,'+'+phone);
  assert.equal(lead.value.owner,'zh');
  assert.equal(lead.value.stage,'Новый');
@@ -46,4 +46,25 @@ test('stable safe numeric IDs',()=>{
  assert.ok(Number.isSafeInteger(m.idFor(phone)));
  assert.equal(m.normalize('8 (000) 000-00-01'),phone);
  assert.notEqual(m.idFor(phone),m.idFor('70000000002'));
+});
+
+test('direct mobile calls have their own source and owner, exclude internal, outbound and forwarded',()=>{
+ const mobile='70000000002', mobileConfig={...cfg,mobile,mobileOwner:'mobile-id'};
+ const direct={...call,destinationNumber:mobile,callType:'SINGLE_CHANNEL'};
+ const calls=m.records([direct,{...direct,callType:'INTERNAL'},{...direct,callType:'OUTGOING'},
+   {...direct,callType:'MULTI_CHANNEL'},{...direct,callerNumber:'70000000003'}],
+   mobile,now-10000,now,'records','mobile',new Set(['70000000003']));
+ assert.equal(calls.length,1);
+ const [lead]=m.plan(calls,blank(),mobileConfig,now);
+ assert.equal(lead.value.source,'Телефон · мобильный Аюны');
+ assert.equal(lead.value.owner,'mobile-id');
+});
+test('one customer calling two lines does not create duplicate leads',()=>{
+ const mobile='70000000002', mobileConfig={...cfg,mobile,mobileOwner:'mobile-id'};
+ const a=m.records([call],target,now-10000,now,'records');
+ const b=m.records([{...call,date:new Date(now-2000).toISOString(),destinationNumber:mobile,callType:'SINGLE_CHANNEL'}],
+   mobile,now-10000,now,'records','mobile');
+ const leads=m.plan([...a,...b],blank(),mobileConfig,now);
+ assert.equal(leads.length,1);
+ assert.equal(leads[0].value.source,'Телефон · мобильный Аюны');
 });
