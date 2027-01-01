@@ -1,5 +1,5 @@
 window.mountLeads=function({shared,state,uid,sv:saveTeam,esc:e,nm,maxCall,ready}){
-const root=document.getElementById("leads"), stages=["Новый","Связались","Обработан","Зарегистрирован в RedCat"],colors=["#5eaff7","#e7ac49","#b295ed","#39be93"], cities=["Иркутск","Улан-Удэ","Владивосток","Уточнить"],sources=["Телефон","MAX","Telegram","Сайт","Instagram","Личная встреча"], kinds=["Клиент","Совместная сделка","Бонус"];
+const root=document.getElementById("leads"), stages=["Новый","Связались","Обработан","Зарегистрирован в RedCat"],colors=["#5eaff7","#e7ac49","#b295ed","#39be93"], cities=["Иркутск","Улан-Удэ","Владивосток","Уточнить"],sources=["Телефон","Телефон · 650099","Телефон · мобильный Аюны","MAX","Telegram","Сайт","Instagram","Личная встреча"], kinds=["Клиент","Совместная сделка","Бонус"];
 const filters={},dlg=document.createElement("dialog");
 dlg.id="leadEditor";document.body.append(dlg);
 let board=true;
@@ -292,7 +292,8 @@ function render(){
  root.querySelectorAll("[data-filter]").forEach(sel=>sel.onchange=()=>{filters[sel.dataset.filter]=sel.value;content()});
  root.querySelector("#lreset").onclick=()=>{Object.keys(filters).forEach(k=>delete filters[k]);render()};
  root.querySelectorAll("[aria-pressed]").forEach((b,i)=>b.onclick=()=>{board=!!i;render()});
- root.querySelector("#leadTotals58").textContent="Из MAX: "+cards.filter(x=>x.serverKey).length+" · Вручную: "+cards.filter(x=>!x.serverKey&&!x.demo).length;
+ const isT2=x=>!x.serverKey&&["Телефон · 650099","Телефон · мобильный Аюны"].includes(x.source);
+ root.querySelector("#leadTotals58").textContent="Из MAX: "+cards.filter(x=>x.serverKey).length+" · АТС T2: "+cards.filter(isT2).length+" · Вручную: "+cards.filter(x=>!x.serverKey&&!x.demo&&!isT2(x)).length;
  shared?.paint();content()
 }
 window.addEventListener("mh56-data",event=>{
